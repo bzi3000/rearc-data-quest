@@ -1,0 +1,28 @@
+# Spark Declarative Pipeline: Bronze -> Silver -> Gold (D3a-D3h).
+# One pipeline publishes to several schemas; tables use fully qualified names built from the
+# configuration keys below. `gold_impl` picks which Gold source folder is included (D3c).
+resources:
+  pipelines:
+    bls_population:
+      name: bls_population
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.silver.name}  # default schema; code names others explicitly
+      serverless: true
+      channel: CURRENT
+      continuous: false  # triggered by the job
+      root_path: ../src/pipeline
+      configuration:
+        rq.catalog: ${var.catalog}
+        rq.landing_schema: ${resources.schemas.landing.name}
+        rq.bronze_schema: ${resources.schemas.bronze.name}
+        rq.silver_schema: ${resources.schemas.silver.name}
+        rq.gold_schema: ${resources.schemas.gold.name}
+        rq.raw_volume_path: /Volumes/${var.catalog}/${resources.schemas.landing.name}/${resources.volumes.raw.name}
+        rq.gold_impl: ${var.gold_impl}
+      libraries:
+        - glob:
+            include: ../src/pipeline/bronze/**
+        - glob:
+            include: ../src/pipeline/silver/**
+        - glob:
+            include: ../src/pipeline/gold/${var.gold_impl}/**

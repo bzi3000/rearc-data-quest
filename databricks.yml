@@ -1,0 +1,53 @@
+# Rearc Data Quest: Declarative Automation Bundle (formerly Databricks Asset Bundle)
+# Deploy:   databricks bundle validate && databricks bundle deploy        (dev is the default target)
+# Run:      databricks bundle run bls_population_refresh
+bundle:
+  name: rearc-data-quest
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every schema for this target (created once by an admin, see README).
+  bls_user_agent:
+    description: >-
+      User-Agent sent to BLS. Their policy requires contact info, or requests get 403.
+      Ingestion runs in GitHub Actions (D8), so keep the BLS_USER_AGENT repo variable in step.
+    default: "John Buchanan <bls@buchanan.wtf>"
+  row_drop_threshold:
+    description: >-
+      Fraction (0-1). A new BLS file version whose row count drops by more than this versus the
+      previous version is landed but held (not promoted) and raises an alert. Decision D4d.
+      Used by ingestion in GitHub Actions (D8); mirrored by the RQ_ROW_DROP_THRESHOLD repo variable.
+    default: 0.10
+  gold_impl:
+    description: Which implementation feeds Gold, "pyspark" (primary) or "sql" (alternative). Decision D3c.
+    default: pyspark
+  alert_destination_id:
+    description: Notification destination id for SQL Alerts (created by a workspace admin). Decision D4b/D4c.
+    default: ""
+  warehouse_id:
+    description: SQL warehouse used for SQL Alerts and the dashboard. Free Edition has one 2X-Small warehouse.
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+
+targets:
+  dev:
+    default: true
+    mode: development  # prefixes resource names, pauses schedules, runs as the deploying user
+    workspace:
+      host: https://dbc-257d558f-ae6d.cloud.databricks.com/
+    variables:
+      catalog: rearc_quest_dev
+
+  prod:
+    mode: production
+    workspace:
+      host: https://dbc-257d558f-ae6d.cloud.databricks.com/
+      root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    run_as:
+      service_principal_name: <service-principal-application-id>  # TODO: SP created in Phase 1 (D6b)
+    variables:
+      catalog: rearc_quest
+    # Deployed only from GitHub Actions after validate + parity test + approval (D6a, D6c).

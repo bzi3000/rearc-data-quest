@@ -1,0 +1,18 @@
+# Placeholder CI/CD (D6a, D6c). Manual trigger only until it is filled in.
+# Plan:
+#   pull_request -> unit tests, `databricks bundle validate -t prod`
+#   push to main -> deploy -t dev, run parity test, then a `prod` GitHub environment with a
+#                   required reviewer -> `databricks bundle deploy -t prod`
+# Auth: service principal OAuth M2M secret (DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET in
+# GitHub Secrets), PAT fallback. GitHub OIDC federation is not possible on Free Edition
+# (federation policies are account-level).
+name: deploy
+on:
+  workflow_dispatch:
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "TODO (Sun 20 Dec) - validate, test, deploy"

@@ -1,0 +1,2 @@
+-- Gold data-quality views, Spark SQL alternative.
+-- TODO (Sat 19 Dec)

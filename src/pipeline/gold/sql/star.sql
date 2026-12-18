@@ -1,0 +1,6 @@
+-- Gold thin star, Spark SQL alternative (D3c). Same tables as gold/pyspark/star.py.
+-- Selected when the bundle variable gold_impl = sql.
+-- TODO (Sat 19 Dec)
+-- CREATE MATERIALIZED VIEW fact_productivity_quarterly AS ...;
+-- CREATE MATERIALIZED VIEW dim_series AS ...;
+-- CREATE MATERIALIZED VIEW population_by_year AS ...;

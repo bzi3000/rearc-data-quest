@@ -1,0 +1,53 @@
+# Daily ingestion (D8). Databricks Free Edition serverless can't resolve download.bls.gov or
+# honolulu-api.datausa.io (outbound DNS allow-list, verified 2026-12-17), so a GitHub-hosted
+# runner fetches the sources, writes them into the UC Volume and manifest through the
+# Databricks SDK, then triggers the bls_population_refresh job.
+#
+# Repo settings needed (Settings > Secrets and variables > Actions), per GitHub environment:
+#   secrets:   DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET  (service principal, D6c)
+#   variables: RQ_CATALOG, RQ_LANDING_SCHEMA, RQ_WAREHOUSE_ID, RQ_JOB_NAME,
+#              BLS_USER_AGENT, RQ_ROW_DROP_THRESHOLD
+# In dev, RQ_LANDING_SCHEMA is dev_<user>_landing and RQ_JOB_NAME is "[dev <user>] bls_population_refresh".
+name: ingest
+on:
+  schedule:
+    - cron: "0 14 * * *"  # 14:00 UTC = 07:00 America/Denver (MST)
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment to ingest into
+        type: choice
+        options: [prod, dev]
+        default: prod
+      full_rehash:
+        description: Rehash every file instead of trusting HEAD headers (D2a)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ingest-${{ inputs.environment || 'prod' }}
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment || 'prod' }}
+    timeout-minutes: 30
+    env:
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      RQ_CATALOG: ${{ vars.RQ_CATALOG }}
+      RQ_LANDING_SCHEMA: ${{ vars.RQ_LANDING_SCHEMA }}
+      RQ_WAREHOUSE_ID: ${{ vars.RQ_WAREHOUSE_ID }}
+      RQ_JOB_NAME: ${{ vars.RQ_JOB_NAME }}
+      BLS_USER_AGENT: ${{ vars.BLS_USER_AGENT }}
+      RQ_ROW_DROP_THRESHOLD: ${{ vars.RQ_ROW_DROP_THRESHOLD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install .
+      - name: Land sources and trigger the Databricks job
+        run: python -m ingestion.run --full-rehash=${{ inputs.full_rehash || false }}

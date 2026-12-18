@@ -1,0 +1,20 @@
+# Databricks SQL Alerts (D4b). Data conditions alert but never fail the run (D4d).
+# Disabled until Phase 1 confirms SQL Alerts and a notification destination work on Free Edition.
+# Queries live in src/alerts/*.sql.
+#
+# resources:
+#   alerts:
+#     missing_quarters:        # historical year with fewer than 4 quarters (D3e)
+#       display_name: rq - historical missing quarters
+#       warehouse_id: ${var.warehouse_id}
+#       query_text: ...         # from src/alerts/missing_quarters.sql
+#       evaluation:
+#         comparison_operator: GREATER_THAN
+#         source: {name: issue_count}
+#         threshold: {value: {double_value: 0}}
+#         notification:
+#           subscriptions:
+#             - destination_id: ${var.alert_destination_id}
+#     quarantine_rows:         # new rows in silver.bls_pr_quarantine (D3g)
+#     removed_series:          # series closed out by BLS (D2c)
+#     held_files:              # files held by the row-drop guard (D4d)

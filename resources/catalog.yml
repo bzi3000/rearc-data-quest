@@ -1,0 +1,34 @@
+# Unity Catalog layout (D1): one schema per layer, plus `landing` for the raw-files Volume.
+# The catalog itself is created once by an admin; bundles manage schemas and volumes.
+# In dev (development mode) schema names get a dev_<user>_ prefix, so all code must reference
+# schemas through ${resources.schemas.<key>.name}, never hardcoded names.
+resources:
+  schemas:
+    landing:
+      name: landing
+      catalog_name: ${var.catalog}
+      comment: Raw files from BLS and DataUSA, plus the ingest manifest.
+    bronze:
+      name: bronze
+      catalog_name: ${var.catalog}
+      comment: Raw-as-text tables loaded by Auto Loader. Warn-only expectations.
+    silver:
+      name: silver
+      catalog_name: ${var.catalog}
+      comment: Typed SCD2 tables, split by grain, plus quarantine.
+    gold:
+      name: gold
+      catalog_name: ${var.catalog}
+      comment: Thin star and answer materialized views. Read-only analysts get this schema only.
+      # grants:   # Bonus (D5): read-only analyst access. Enable once the group exists.
+      #   - principal: rearc_analysts
+      #     privileges: [USE_SCHEMA, SELECT]
+
+  volumes:
+    raw:
+      name: raw
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.landing.name}
+      volume_type: MANAGED
+      comment: >-
+        Immutable versioned landing (D2b): bls/pr/<file>/ingested_at=<ts>/ and datausa/population/.

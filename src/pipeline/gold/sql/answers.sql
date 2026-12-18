@@ -1,0 +1,5 @@
+-- Gold answers, Spark SQL alternative. Must match gold/pyspark/answers.py (parity test).
+-- TODO (Sat 19 Dec)
+-- CREATE MATERIALIZED VIEW q1_population_stats AS ...;
+-- CREATE MATERIALIZED VIEW q2_best_year_by_series AS ...;
+-- CREATE MATERIALIZED VIEW q3_prs30006032_q01_with_population AS ...;

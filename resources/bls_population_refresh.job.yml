@@ -1,0 +1,40 @@
+# Orchestration (D4a, revised by D8): ingestion runs on a GitHub Actions runner because Free
+# Edition serverless cannot resolve the BLS or DataUSA hosts. The runner lands files, then
+# starts this job with has_new=true|false. The job keeps: anything new? -> pipeline -> alerts.
+# On a paid workspace with open egress, ingest_bls / ingest_datausa move back in as tasks here
+# (see PROCESS.md) and the schedule moves from the workflow to this job.
+resources:
+  jobs:
+    bls_population_refresh:
+      name: bls_population_refresh
+      # No schedule: .github/workflows/ingest.yml runs daily and triggers this job.
+      max_concurrent_runs: 1
+      parameters:
+        - name: has_new
+          default: "true"  # a manual run refreshes the pipeline; the runner passes the real value
+      email_notifications:
+        on_failure: []  # TODO: structural failures notify here (or via the destination below)
+      tasks:
+        - task_key: anything_new
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.has_new}}"
+            right: "true"
+
+        - task_key: pipeline_refresh
+          depends_on:
+            - task_key: anything_new
+              outcome: "true"
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.bls_population.id}
+            full_refresh: false
+
+        # TODO (Phase 1 check 3): SQL alert tasks, one per data condition (D4b, D4d).
+        # Alerts run even when nothing new landed (held files are only visible here).
+        # Uncomment once resources/alerts.yml is enabled.
+        # - task_key: alert_held_files
+        #   depends_on: [{task_key: anything_new}]
+        #   sql_task:
+        #     warehouse_id: ${var.warehouse_id}
+        #     alert:
+        #       alert_id: ${resources.alerts.held_files.id}
