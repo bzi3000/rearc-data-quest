@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -82,9 +82,9 @@ def test_ingest_is_incremental_and_guards(fake_ws):
     from ingestion.workspace import Target
     uploads, rows = fake_ws
     t = Target("c", "landing", "raw", "w")
-    t1 = datetime(2026, 12, 18, tzinfo=timezone.utc)
-    t2 = datetime(2026, 12, 19, tzinfo=timezone.utc)
-    t3 = datetime(2026, 12, 20, tzinfo=timezone.utc)
+    t1 = datetime(2026, 12, 18, tzinfo=UTC)
+    t2 = datetime(2026, 12, 19, tzinfo=UTC)
+    t3 = datetime(2026, 12, 20, tzinfo=UTC)
 
     files = {"pr.class": (b"class_code\tclass_text\n6\tAll\n", "Mon"), "pr.data.0.Current": (_data(100), "Mon")}
     assert bls.ingest(None, t, FakeSession(files), t1, 0.10, False) == 2

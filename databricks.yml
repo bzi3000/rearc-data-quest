@@ -21,6 +21,11 @@ variables:
       previous version is landed but held (not promoted) and raises an alert. Decision D4d.
       Used by ingestion in GitHub Actions (D8); mirrored by the RQ_ROW_DROP_THRESHOLD repo variable.
     default: 0.10
+  bls_data_file:
+    description: >-
+      BLS data file whose snapshots feed Silver (pr.data.0.Current or pr.data.1.AllData).
+      Decision D10: AllData. Changing it needs a full refresh of silver.bls_pr_quarterly/_annual.
+    default: pr.data.1.AllData
   gold_impl:
     description: Which implementation feeds Gold, "pyspark" (primary) or "sql" (alternative). Decision D3c.
     default: pyspark
@@ -53,6 +58,14 @@ targets:
           permissions:
             - service_principal_name: ${var.service_principal_id}
               level: CAN_MANAGE_RUN
+      schemas:
+        landing:
+          # In dev the pipeline runs as the developer, but the SP owns the manifest it creates.
+          # Schema-level SELECT covers that table (and any later SP-created table). In prod the
+          # SP runs the pipeline and owns everything, so no extra grant is needed.
+          grants:
+            - principal: ${workspace.current_user.userName}
+              privileges: [USE_SCHEMA, SELECT]
 
   prod:
     mode: production

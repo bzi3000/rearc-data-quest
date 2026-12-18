@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ingestion import bls, datausa, manifest, workspace
 from ingestion.http import build_session
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     target = workspace.Target(args.catalog, args.landing_schema, args.volume, args.warehouse_id)
     w = workspace.client()
     session = build_session(args.user_agent)
-    ingested_at = datetime.now(timezone.utc).replace(microsecond=0)
+    ingested_at = datetime.now(UTC).replace(microsecond=0)
 
     log.info("target %s, manifest %s", target.volume_root, target.manifest_fqn)
     manifest.ensure_manifest(w, target)

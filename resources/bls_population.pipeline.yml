@@ -19,6 +19,7 @@ resources:
         rq.gold_schema: ${resources.schemas.gold.name}
         rq.raw_volume_path: /Volumes/${var.catalog}/${resources.schemas.landing.name}/${resources.volumes.raw.name}
         rq.gold_impl: ${var.gold_impl}
+        rq.bls_data_file: ${var.bls_data_file}
       libraries:
         - glob:
             include: ../src/pipeline/bronze/**

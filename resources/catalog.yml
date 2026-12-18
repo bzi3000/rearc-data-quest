@@ -8,6 +8,11 @@ resources:
       name: landing
       catalog_name: ${var.catalog}
       comment: Raw files from BLS and DataUSA, plus the ingest manifest.
+      grants:
+        # The ingest service principal (GitHub Actions, D8) creates and appends to
+        # landing.ingest_manifest. USE CATALOG on the catalog is granted once by an admin.
+        - principal: ${var.service_principal_id}
+          privileges: [USE_SCHEMA, CREATE_TABLE, SELECT, MODIFY]
     bronze:
       name: bronze
       catalog_name: ${var.catalog}
@@ -32,3 +37,6 @@ resources:
       volume_type: MANAGED
       comment: >-
         Immutable versioned landing (D2b): bls/pr/<file>/ingested_at=<ts>/ and datausa/population/.
+      grants:
+        - principal: ${var.service_principal_id}
+          privileges: [READ_VOLUME, WRITE_VOLUME]

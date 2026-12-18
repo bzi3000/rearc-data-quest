@@ -49,6 +49,15 @@
   ingest workflow carries deploy rights. A client with stricter controls can clone the secret
   into two with narrower scopes without code changes (only GitHub secrets change).
 
+### D10: Silver is built from `pr.data.1.AllData` (2026-12-18)
+- Silver's cleaned, conformed BLS value tables (`bls_pr_quarterly`, `bls_pr_annual`) take their
+  snapshots from `pr.data.1.AllData`, set by the bundle variable `bls_data_file`.
+- Why: Q2 asks for every `series_id`, and AllData is the superset (it also includes series
+  `pr.data.0.Current` may leave out). Bronze still loads every `pr.data.*` file.
+- Medallion roles: Silver holds cleaned, typed, conformed tables with history (SCD2). All dimensional
+  modeling (the thin star) happens in Gold.
+- Reversible: change the variable and full-refresh the two Silver tables.
+
 ## Free Edition limitations
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
   (verified 2026-12-17). Ingestion therefore runs on GitHub Actions (D8).
