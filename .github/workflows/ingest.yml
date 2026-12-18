@@ -6,7 +6,7 @@
 # Repo settings needed (Settings > Secrets and variables > Actions), per GitHub environment:
 #   secrets:   DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET  (service principal, D6c)
 #   variables: RQ_CATALOG, RQ_LANDING_SCHEMA, RQ_WAREHOUSE_ID, RQ_JOB_NAME,
-#              BLS_USER_AGENT, RQ_ROW_DROP_THRESHOLD
+#              BLS_USER_AGENT, RQ_ROW_DROP_THRESHOLD, RQ_SKIP_TRIGGER (optional)
 # In dev, RQ_LANDING_SCHEMA is dev_<user>_landing and RQ_JOB_NAME is "[dev <user>] bls_population_refresh".
 name: ingest
 on:
@@ -21,6 +21,10 @@ on:
         default: prod
       full_rehash:
         description: Rehash every file instead of trusting HEAD headers (D2a)
+        type: boolean
+        default: false
+      skip_trigger:
+        description: Land files only, don't start the Databricks job
         type: boolean
         default: false
 
@@ -43,6 +47,8 @@ jobs:
       RQ_JOB_NAME: ${{ vars.RQ_JOB_NAME }}
       BLS_USER_AGENT: ${{ vars.BLS_USER_AGENT }}
       RQ_ROW_DROP_THRESHOLD: ${{ vars.RQ_ROW_DROP_THRESHOLD }}
+      # Repo variable RQ_SKIP_TRIGGER=true also skips the trigger on scheduled runs.
+      RQ_SKIP_TRIGGER: ${{ inputs.skip_trigger || vars.RQ_SKIP_TRIGGER || 'false' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

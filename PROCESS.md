@@ -32,6 +32,14 @@
 ## Deployment
 <!-- Bundle targets, CI/CD, run identities, approvals. -->
 
+### D9: One service principal OAuth secret for deploy and ingest (2026-12-17)
+- One secret, used by both `deploy.yml` and `ingest.yml`, scoped to: workspace, jobs, pipelines,
+  unity-catalog, sql, alerts, dashboards, genie, bundle-deployments, files.
+- **Trade-off:** two least-privilege secrets (deploy vs. ingest) were considered. Most clients
+  prefer one set of credentials to manage and rotate, so we chose one. The cost is that the daily
+  ingest workflow carries deploy rights. A client with stricter controls can clone the secret
+  into two with narrower scopes without code changes (only GitHub secrets change).
+
 ## Free Edition limitations
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
   (verified 2026-12-17). Ingestion therefore runs on GitHub Actions (D8).

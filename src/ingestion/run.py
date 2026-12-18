@@ -1,18 +1,26 @@
 """Entry point for the GitHub Actions ingest workflow (D8).
 
-    python -m ingestion.run --catalog rearc_quest --warehouse-id <id> --job-name bls_population_refresh
+    python -m ingestion.run --catalog rearc_quest --warehouse-id <id>
 
-Lands BLS and DataUSA (independently, so one source failing doesn't block the other),
-then triggers the Databricks job with has_new=true|false. Exits non-zero if either source
-failed, after the job has been triggered for whatever did land.
+Lands BLS and DataUSA independently (one failing doesn't block the other), then triggers the
+Databricks job with has_new=true|false unless --skip-trigger. Exits 1 if either source failed,
+after triggering the job for whatever did land.
 """
 from __future__ import annotations
 
 import argparse
+import logging
 import os
+from datetime import datetime, timezone
 
-from ingestion import bls, datausa, workspace
+from ingestion import bls, datausa, manifest, workspace
 from ingestion.http import build_session
+
+log = logging.getLogger("ingestion")
+
+
+def _bool(v: str) -> bool:
+    return str(v).strip().lower() in ("1", "true", "yes")
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -28,18 +36,47 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--job-name", default=env("RQ_JOB_NAME", "bls_population_refresh"))
     p.add_argument("--user-agent", default=env("BLS_USER_AGENT"), required=env("BLS_USER_AGENT") is None)
     p.add_argument("--row-drop-threshold", type=float, default=float(env("RQ_ROW_DROP_THRESHOLD", "0.10")))
-    p.add_argument("--full-rehash", type=lambda v: v.lower() == "true", default=False)
-    p.add_argument("--skip-trigger", action="store_true", help="land files only, don't start the job")
+    p.add_argument("--full-rehash", type=_bool, default=False)
+    p.add_argument("--skip-trigger", type=_bool, nargs="?", const=True,
+                   default=_bool(env("RQ_SKIP_TRIGGER", "false")),
+                   help="land files only, don't start the Databricks job")
     return p.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     args = parse_args(argv)
     target = workspace.Target(args.catalog, args.landing_schema, args.volume, args.warehouse_id)
-    raise NotImplementedError(
-        f"TODO (Fri 18 Dec): build_session, bls.ingest, datausa.ingest into {target.volume_root}, "
-        "then workspace.trigger_job unless --skip-trigger"
-    )
+    w = workspace.client()
+    session = build_session(args.user_agent)
+    ingested_at = datetime.now(timezone.utc).replace(microsecond=0)
+
+    log.info("target %s, manifest %s", target.volume_root, target.manifest_fqn)
+    manifest.ensure_manifest(w, target)
+
+    landed, failed = 0, []
+    for name, fn in [
+        ("bls", lambda: bls.ingest(w, target, session, ingested_at, args.row_drop_threshold, args.full_rehash)),
+        ("datausa", lambda: datausa.ingest(w, target, session, ingested_at)),
+    ]:
+        try:
+            n = fn()
+            log.info("%s: %d new file(s) landed", name, n)
+            landed += n
+        except Exception:
+            log.exception("%s ingestion failed", name)
+            failed.append(name)
+
+    if args.skip_trigger:
+        log.info("skip-trigger set; not starting %s", args.job_name)
+    else:
+        run_id = workspace.trigger_job(w, args.job_name, has_new=landed > 0)
+        log.info("started %s run %s (has_new=%s)", args.job_name, run_id, landed > 0)
+
+    if failed:
+        log.error("failed sources: %s", ", ".join(failed))
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
