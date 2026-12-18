@@ -35,6 +35,15 @@
 ### D9: One service principal OAuth secret for deploy and ingest (2026-12-17)
 - One secret, used by both `deploy.yml` and `ingest.yml`, scoped to: workspace, jobs, pipelines,
   unity-catalog, sql, alerts, dashboards, genie, bundle-deployments, files.
+- **Amended, security-significant:** the secret must also include `all-apis`, because the
+  Databricks SDK and CLI request that scope by default for OAuth M2M (the first ingest run failed
+  with `Scopes 'all-apis' are not assigned to the client`). `all-apis` lets the credential call
+  every workspace API the service principal is authorized for, so the scope list no longer limits
+  anything. The only real boundary is the SP's own permissions (UC grants, warehouse and job ACLs),
+  and a leaked secret carries all of them. Mitigations in place: the secret lives only in GitHub
+  environment secrets, and the SP is granted only what this project needs. **Open item:**
+  check whether the SDK/CLI can request explicit scopes so `all-apis` can be dropped. Rotate the
+  secret on a schedule. On a paid account, replace the secret entirely with GitHub OIDC federation.
 - **Trade-off:** two least-privilege secrets (deploy vs. ingest) were considered. Most clients
   prefer one set of credentials to manage and rotate, so we chose one. The cost is that the daily
   ingest workflow carries deploy rights. A client with stricter controls can clone the secret

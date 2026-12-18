@@ -27,6 +27,12 @@ variables:
   alert_destination_id:
     description: Notification destination id for SQL Alerts (created by a workspace admin). Decision D4b/D4c.
     default: ""
+  service_principal_id:
+    description: >-
+      Application (client) ID of the service principal used by GitHub Actions for deploy and
+      ingest (D6b, D9). prod runs as it; in dev it gets CAN_MANAGE_RUN on the job so the ingest
+      workflow can find and start the developer's dev job. Same SP for both targets (one workspace).
+    default: 755dac54-544d-47f6-ad02-35fdeaa13cc7
   warehouse_id:
     description: SQL warehouse used for SQL Alerts and the dashboard. Free Edition has one 2X-Small warehouse.
     lookup:
@@ -40,6 +46,13 @@ targets:
       host: https://dbc-257d558f-ae6d.cloud.databricks.com/
     variables:
       catalog: rearc_quest_dev
+    resources:
+      jobs:
+        bls_population_refresh:
+          # Dev jobs belong to the deploying user, so the ingest SP can't see them without an ACL.
+          permissions:
+            - service_principal_name: ${var.service_principal_id}
+              level: CAN_MANAGE_RUN
 
   prod:
     mode: production
@@ -47,7 +60,7 @@ targets:
       host: https://dbc-257d558f-ae6d.cloud.databricks.com/
       root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
     run_as:
-      service_principal_name: <service-principal-application-id>  # TODO: SP created in Phase 1 (D6b)
+      service_principal_name: ${var.service_principal_id}  # deploys and owns prod, so no extra ACL needed
     variables:
       catalog: rearc_quest
     # Deployed only from GitHub Actions after validate + parity test + approval (D6a, D6c).

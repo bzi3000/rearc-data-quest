@@ -44,6 +44,7 @@ tests/unit, tests/parity       pytest
 | `row_drop_threshold` | `0.10` | Hold a BLS file version that drops more than this share of rows |
 | `gold_impl` | `pyspark` | `pyspark` or `sql`: which implementation feeds Gold |
 | `alert_destination_id` | (none) | Notification destination for SQL Alerts |
+| `service_principal_id` | (set once) | SP application id: prod `run_as`, and `CAN_MANAGE_RUN` on the dev job for the ingest workflow |
 | `warehouse_id` | lookup `Serverless Starter Warehouse` | Warehouse for alerts and dashboard |
 
 ## Getting started
