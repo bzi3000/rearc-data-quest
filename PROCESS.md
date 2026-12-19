@@ -130,6 +130,14 @@
 - D24: a dev-only `simulate_removed` workflow input tests this end to end
   ([docs/testing-removed-files.md](docs/testing-removed-files.md)).
 
+### D25: Read-only analysts see Gold only (2026-12-19; bonus D5)
+- Group `rq_analysts` (variable `analyst_group`) gets `USE SCHEMA` + `SELECT` on gold through the
+  bundle's schema grants, plus `USE CATALOG` and warehouse **Can use** by hand (README, one-time
+  setup). Bronze, Silver and landing stay invisible: Gold is the published product.
+- Silver access (for example, the quarantine tables) is the client's call, so we'd ask first.
+- Catalogs, catalog grants and the warehouse ACL stay manual: the bundle doesn't own the catalog,
+  and Free Edition's single warehouse can't be a bundle resource.
+
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it

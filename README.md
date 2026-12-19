@@ -46,6 +46,7 @@ docs/                          how-tos (testing-removed-files.md: simulate a BLS
 | `gold_impl` | `pyspark` | `pyspark` or `sql`: which implementation feeds Gold |
 | `alert_email` | `databricks@buchanan.wtf` | Workspace user email SQL Alerts notify (no notification destinations on Free Edition) |
 | `service_principal_id` | (set once) | SP application id: prod `run_as`, and `CAN_MANAGE_RUN` on the dev job for the ingest workflow |
+| `analyst_group` | `rq_analysts` | Group with read-only access to the gold schema (D25) |
 | `warehouse_id` | lookup `Serverless Starter Warehouse` | Warehouse for alerts and dashboard |
 
 ## Getting started
@@ -53,12 +54,42 @@ docs/                          how-tos (testing-removed-files.md: simulate a BLS
 1. Install the [Databricks CLI](https://docs.databricks.com/dev-tools/cli/install.html) and run
    `databricks auth login --host <workspace-url>`.
 2. Set `workspace.host` in `databricks.yml`.
-3. One time, as an admin: `CREATE CATALOG IF NOT EXISTS rearc_quest_dev;` (and `rearc_quest` for prod).
+3. Do the [one-time setup](#one-time-setup-admin) below.
 4. `databricks bundle validate` then `databricks bundle deploy` (dev is the default target).
 5. Land data locally (uses your CLI profile):
    `pip install -e . && DATABRICKS_CONFIG_PROFILE=<profile> python -m ingestion.run --catalog rearc_quest_dev --landing-schema dev_<user>_landing --warehouse-id <id> --job-name "[dev <user>] bls_population_refresh" --user-agent "Name <email>"`
 6. For scheduled ingestion, add the secrets and variables listed at the top of
    `.github/workflows/ingest.yml` to a GitHub environment (`prod`, optionally `dev`).
+
+## One-time setup (admin)
+
+The bundle manages schemas, the Volume and schema/volume grants, but not the catalogs, the group or
+the warehouse ACL (Free Edition has one warehouse, so the bundle can't own it). Do these once.
+
+1. Create the analyst group: Settings > Identity and access > Groups > Add group, name
+   `rq_analysts` (bundle variable `analyst_group`). Add analysts to it. Create it before the first
+   deploy, because the gold schema grant fails if the group doesn't exist.
+2. Catalogs and catalog-level grants. Run in a SQL editor; `<sp-app-id>` is `service_principal_id`
+   in `databricks.yml`:
+   ```sql
+   -- dev: the developer deploys and owns the dev schemas; the SP only ingests
+   CREATE CATALOG IF NOT EXISTS rearc_quest_dev;
+   GRANT USE CATALOG ON CATALOG rearc_quest_dev TO `<sp-app-id>`;
+   GRANT USE CATALOG ON CATALOG rearc_quest_dev TO `rq_analysts`;
+
+   -- prod: the SP deploys, so it also creates the schemas
+   CREATE CATALOG IF NOT EXISTS rearc_quest;
+   GRANT USE CATALOG, CREATE SCHEMA ON CATALOG rearc_quest TO `<sp-app-id>`;
+   GRANT USE CATALOG ON CATALOG rearc_quest TO `rq_analysts`;
+   ```
+   Schema access comes from the bundle: analysts get `USE SCHEMA` + `SELECT` on gold only (D25).
+3. Warehouse: SQL Warehouses > Serverless Starter Warehouse > Permissions: `rq_analysts` and the SP
+   get **Can use**. Or with the CLI:
+   ```bash
+   databricks warehouses update-permissions <warehouse-id> --json '{"access_control_list": [
+     {"group_name": "rq_analysts", "permission_level": "CAN_USE"},
+     {"service_principal_name": "<sp-app-id>", "permission_level": "CAN_USE"}]}'
+   ```
 
 Switch Gold to the SQL implementation: `databricks bundle deploy --var="gold_impl=sql"`.
 

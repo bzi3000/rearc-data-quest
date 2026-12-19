@@ -40,6 +40,11 @@ variables:
       ingest (D6b, D9). prod runs as it; in dev it gets CAN_MANAGE_RUN on the job so the ingest
       workflow can find and start the developer's dev job. Same SP for both targets (one workspace).
     default: 755dac54-544d-47f6-ad02-35fdeaa13cc7
+  analyst_group:
+    description: >-
+      Workspace group with read-only access to the gold schema (D25). Create it before the first
+      deploy (README, one-time setup); a grant to a missing principal fails the deploy.
+    default: rq_analysts
   warehouse_id:
     description: SQL warehouse used for SQL Alerts and the dashboard. Free Edition has one 2X-Small warehouse.
     lookup:

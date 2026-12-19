@@ -25,9 +25,11 @@ resources:
       name: gold
       catalog_name: ${var.catalog}
       comment: Thin star and answer materialized views. Read-only analysts get this schema only.
-      # grants:   # Bonus (D5): read-only analyst access. Enable once the group exists.
-      #   - principal: rearc_analysts
-      #     privileges: [USE_SCHEMA, SELECT]
+      grants:
+        # Read-only analysts (D5, D25): Gold only. Silver/Bronze/landing access needs the client's
+        # approval. The group must exist before deploy, and needs USE CATALOG (README, one-time setup).
+        - principal: ${var.analyst_group}
+          privileges: [USE_SCHEMA, SELECT]
 
   volumes:
     raw:
