@@ -68,6 +68,8 @@ docs/                          how-tos (testing-removed-files.md: simulate a BLS
 `.github/workflows/deploy.yml`: pull requests run lint, tests (including the PySpark/SQL Gold
 parity test) and `bundle validate` for dev and prod. A push to `main` runs the same checks, then
 deploys prod after approval in the `prod` GitHub environment. dev is deployed from your own CLI.
+Branch flow (D29): work lands on the long-lived `dev` branch by PR, then `dev` is PR'd into `main`;
+only `main` deploys prod.
 
 Setup (Settings > Environments in GitHub):
 - `dev` and `prod` environments, each with secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`,

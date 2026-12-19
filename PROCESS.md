@@ -165,6 +165,10 @@
 - `service_principal_id` is set per target, so the grants in `catalog.yml`, the dev job ACL and
   prod `run_as` follow automatically.
 
+### D29: Long-lived dev branch (2026-12-19)
+- Changes are PR'd into `dev`, then `dev` into `main`. PRs into either run the checks; only `main`
+  deploys prod (a manual run from another branch only runs the checks).
+
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
