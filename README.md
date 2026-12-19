@@ -12,7 +12,7 @@ Databricks job. See decision D8 in [docs/decisions.md](docs/decisions.md).
 
 See [PROCESS.md](PROCESS.md) for architecture, trade-offs, AI usage and the retrospective, and [docs/decisions.md](docs/decisions.md) for every decision.
 
-> Status: scaffold. Structure and configuration are in place; pipeline logic is still TODO.
+> Status: complete. Deployed to dev (developer CLI) and prod (GitHub Actions CI/CD), with daily ingestion.
 
 ## Layout
 
@@ -21,7 +21,7 @@ databricks.yml                 bundle, variables, targets (dev default, prod)
 resources/
   catalog.yml                  schemas landing/bronze/silver/gold + Volume landing.raw
   bls_population.pipeline.yml  Spark Declarative Pipeline (gold_impl selects Gold source)
-  bls_population_refresh.job.yml  job: anything new? → pipeline → alerts (started by ingest.yml)
+  bls_population_refresh.job.yml  job: anything new? → pipeline refresh (started by ingest.yml)
   alerts.yml                   SQL Alerts, daily 09:00 America/Denver, email var.alert_email
   analytics.yml                AI/BI dashboard + Genie space over gold (rq_analysts can view/ask)
 src/
@@ -33,9 +33,9 @@ src/
   alerts/                      alert queries
   dashboards/                  dashboard definition (.lvdash.json)
 tests/unit, tests/parity       pytest
-docs/                          how-tos (testing-removed-files.md: simulate a BLS removal on dev)
+docs/                          decisions.md (decision log), testing-removed-files.md, screenshots/
 .github/workflows/ingest.yml   daily ingestion → triggers the Databricks job
-.github/workflows/deploy.yml   CI/CD (placeholder)
+.github/workflows/deploy.yml   CI/CD: tests + validate on PRs, approved prod deploy from main
 ```
 
 ## Bundle variables
