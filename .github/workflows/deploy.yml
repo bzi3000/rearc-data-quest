@@ -6,13 +6,39 @@
 # Auth: service principal OAuth M2M secret (DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET in
 # GitHub Secrets), PAT fallback. GitHub OIDC federation is not possible on Free Edition
 # (federation policies are account-level).
+#
+# Scopes (D9): the CLI requests `all-apis` unless a profile sets `scopes`, and the SP secret
+# doesn't carry `all-apis`. The CLI can't read scopes from an environment variable, so the
+# "Scoped CLI profile" step writes a profile with them, and the CLI runs with that profile only
+# (no DATABRICKS_* auth variables in the environment, so nothing bypasses it). If a deploy fails
+# on a missing scope, the error names it: add that one scope to the secret and to DEPLOY_SCOPES.
 name: deploy
 on:
   workflow_dispatch:
+
+env:
+  DEPLOY_SCOPES: alerts, bundle-deployments, dashboards, files, jobs, pipelines, sql, unity-catalog, workspace
 
 jobs:
   placeholder:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: echo "TODO (Sun 20 Dec) - validate, test, deploy"
+      - uses: databricks/setup-cli@main
+      - name: Scoped CLI profile
+        env:
+          HOST: ${{ secrets.DATABRICKS_HOST }}
+          CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: |
+          umask 077
+          cat > ~/.databrickscfg <<CFG
+          [ci]
+          host          = $HOST
+          client_id     = $CLIENT_ID
+          client_secret = $CLIENT_SECRET
+          scopes        = $DEPLOY_SCOPES
+          CFG
+      - name: Validate (proves the scoped token works)
+        run: databricks bundle validate -t dev -p ci
+      - run: echo "TODO (Sun 20 Dec) - test, deploy dev, prod with approval"

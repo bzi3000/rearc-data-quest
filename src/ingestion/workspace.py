@@ -7,6 +7,7 @@ OAuth M2M, D6c/D9). Locally, a CLI profile works too (DATABRICKS_CONFIG_PROFILE)
 from __future__ import annotations
 
 import io
+import os
 import posixpath
 import time
 from dataclasses import dataclass
@@ -32,10 +33,23 @@ class Target:
         return f"`{self.catalog}`.`{self.landing_schema}`.ingest_manifest"
 
 
+# OAuth scopes the ingest token asks for (D9, revised 2026-12-19). The SDK requests `all-apis`
+# unless scopes are set, and the SP secret deliberately doesn't carry `all-apis`. Ingestion only
+# uses the Files API (Volume uploads), SQL statements (manifest) and Jobs (trigger the refresh).
+# The SDK can't read scopes from an environment variable, so they're passed in code;
+# RQ_OAUTH_SCOPES overrides them. Every scope requested must be on the SP's secret.
+DEFAULT_SCOPES = "files jobs sql"
+
+
+def scopes() -> list[str]:
+    raw = os.environ.get("RQ_OAUTH_SCOPES") or DEFAULT_SCOPES
+    return sorted({s for s in raw.replace(",", " ").split() if s})
+
+
 def client():
     from databricks.sdk import WorkspaceClient
 
-    return WorkspaceClient()
+    return WorkspaceClient(scopes=scopes())
 
 
 def upload(w, path: str, content: bytes) -> None:

@@ -33,17 +33,22 @@
 <!-- Bundle targets, CI/CD, run identities, approvals. -->
 
 ### D9: One service principal OAuth secret for deploy and ingest (2026-12-17)
-- One secret, used by both `deploy.yml` and `ingest.yml`, scoped to: workspace, jobs, pipelines,
-  unity-catalog, sql, alerts, dashboards, genie, bundle-deployments, files.
-- **Amended, security-significant:** the secret must also include `all-apis`, because the
-  Databricks SDK and CLI request that scope by default for OAuth M2M (the first ingest run failed
-  with `Scopes 'all-apis' are not assigned to the client`). `all-apis` lets the credential call
-  every workspace API the service principal is authorized for, so the scope list no longer limits
-  anything. The only real boundary is the SP's own permissions (UC grants, warehouse and job ACLs),
-  and a leaked secret carries all of them. Mitigations in place: the secret lives only in GitHub
-  environment secrets, and the SP is granted only what this project needs. **Open item:**
-  check whether the SDK/CLI can request explicit scopes so `all-apis` can be dropped. Rotate the
-  secret on a schedule. On a paid account, replace the secret entirely with GitHub OIDC federation.
+- One secret, used by both `deploy.yml` and `ingest.yml`, with explicit scopes (listed below).
+- **Security-significant, revised 2026-12-19: no `all-apis`.** The Databricks SDK and CLI request
+  `all-apis` for OAuth M2M unless told otherwise, so the first ingest failed with `Scopes 'all-apis'
+  are not assigned to the client`. We briefly added `all-apis` to the secret (2026-12-17), which let
+  the credential call every API the SP is authorized for. It is now gone: the secret carries
+  explicit scopes (alerts, bundle-deployments, dashboards, files, jobs, pipelines, sql,
+  unity-catalog, workspace; no provisioning, notifications or environments), and each client asks
+  for only what it uses:
+  - Ingestion: `WorkspaceClient(scopes=...)`, default `files jobs sql` (repo variable
+    `RQ_OAUTH_SCOPES` overrides). The SDK can't read scopes from an environment variable.
+  - CLI (deploy.yml): a generated `~/.databrickscfg` profile with `scopes = ...`; the CLI also can't
+    read scopes from the environment.
+  - No authentication-level scope was added. A missing scope fails with an error naming it; add
+    only that one, to the secret and the client's list.
+  Remaining boundary is still the SP's own permissions. Rotate the secret on a schedule; on a paid
+  account, replace it with GitHub OIDC federation.
 - **Trade-off:** two least-privilege secrets (deploy vs. ingest) were considered. Most clients
   prefer one set of credentials to manage and rotate, so we chose one. The cost is that the daily
   ingest workflow carries deploy rights. A client with stricter controls can clone the secret

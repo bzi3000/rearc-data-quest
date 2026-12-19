@@ -6,8 +6,11 @@
 # Repo settings needed (Settings > Secrets and variables > Actions), per GitHub environment:
 #   secrets:   DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET  (service principal, D6c)
 #   variables: RQ_CATALOG, RQ_LANDING_SCHEMA, RQ_WAREHOUSE_ID, RQ_JOB_NAME,
-#              BLS_USER_AGENT, RQ_ROW_DROP_THRESHOLD, RQ_SKIP_TRIGGER (optional)
-# In dev, RQ_LANDING_SCHEMA is dev_<user>_landing and RQ_JOB_NAME is "[dev <user>] bls_population_refresh".
+#              BLS_USER_AGENT, RQ_ROW_DROP_THRESHOLD, RQ_SKIP_TRIGGER (optional),
+#              RQ_OAUTH_SCOPES (optional; default "files jobs sql", see D9)
+# In dev, RQ_LANDING_SCHEMA is dev_<user>_landing and RQ_JOB_NAME is "[dev <user>] bls_population_refresh"
+# (e.g. "[dev databricks] bls_population_refresh"). The SP can only find that job because the dev
+# target grants it CAN_MANAGE_RUN (databricks.yml, variable service_principal_id).
 name: ingest
 on:
   schedule:
@@ -27,6 +30,10 @@ on:
         description: Land files only, don't start the Databricks job
         type: boolean
         default: false
+      simulate_removed:
+        description: "Dev only (D24): comma-separated BLS files to hide from the listing, e.g. pr.footnote"
+        type: string
+        default: ""
 
 concurrency:
   group: ingest-${{ inputs.environment || 'prod' }}
@@ -49,7 +56,15 @@ jobs:
       RQ_ROW_DROP_THRESHOLD: ${{ vars.RQ_ROW_DROP_THRESHOLD }}
       # Repo variable RQ_SKIP_TRIGGER=true also skips the trigger on scheduled runs.
       RQ_SKIP_TRIGGER: ${{ inputs.skip_trigger || vars.RQ_SKIP_TRIGGER || 'false' }}
+      RQ_SIMULATE_REMOVED: ${{ inputs.simulate_removed || '' }}
+      # Explicit OAuth scopes instead of the SDK's all-apis default (D9).
+      RQ_OAUTH_SCOPES: ${{ vars.RQ_OAUTH_SCOPES }}
     steps:
+      - name: Refuse simulation outside dev
+        if: ${{ inputs.simulate_removed != '' && inputs.environment != 'dev' }}
+        run: |
+          echo "simulate_removed is dev-only (D24)" >&2
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:

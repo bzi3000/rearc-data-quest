@@ -32,3 +32,20 @@ def test_simulate_removed_parses_and_is_dev_only(monkeypatch):
     assert run.parse_args(["--catalog=rearc_quest_dev", *base]).simulate_removed == {"pr.footnote", "pr.class"}
     with pytest.raises(SystemExit):
         run.parse_args(["--catalog=rearc_quest", *base])
+
+
+def test_oauth_scopes_explicit_never_all_apis(monkeypatch):
+    """D9: the ingest client asks for explicit scopes, so the SDK never falls back to all-apis."""
+    import databricks.sdk
+
+    from ingestion import workspace
+    monkeypatch.delenv("RQ_OAUTH_SCOPES", raising=False)
+    assert workspace.scopes() == ["files", "jobs", "sql"]
+    monkeypatch.setenv("RQ_OAUTH_SCOPES", "sql, files jobs unity-catalog")
+    assert workspace.scopes() == ["files", "jobs", "sql", "unity-catalog"]
+
+    seen = {}
+    monkeypatch.setattr(databricks.sdk, "WorkspaceClient", lambda **kw: seen.update(kw))
+    workspace.client()
+    assert seen["scopes"] == ["files", "jobs", "sql", "unity-catalog"] and "all-apis" not in seen["scopes"]
+
