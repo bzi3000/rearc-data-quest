@@ -120,17 +120,25 @@ def typed_dimension(raw: DataFrame, what: str, key: str | None = None) -> tuple[
     return df.dropDuplicates([key]), key
 
 
-DATAUSA_SCHEMA = (
-    "struct<data: array<struct<`Nation ID`: string, Nation: string, Year: string, Population: string>>>"
-)
+def _lower_keys(m: Column) -> Column:
+    return F.map_from_entries(F.transform(F.map_entries(m), lambda e: F.struct(F.lower(e["key"]), e["value"])))
 
 
 def population_rows(raw_json: DataFrame) -> DataFrame:
-    """DataUSA jsonrecords text -> one row per (nation, year)."""
-    rec = F.explode(F.from_json(F.col("raw_json"), DATAUSA_SCHEMA).getField("data")).alias("r")
-    return raw_json.select(rec).select(
-        F.col("r.`Nation ID`").alias("nation_id"),
-        F.col("r.Nation").alias("nation"),
-        F.col("r.Year").cast("int").alias("year"),
-        F.col("r.Population").cast("bigint").alias("population"),
+    """DataUSA jsonrecords text -> one row per (nation, year).
+
+    Parsed defensively: keys are matched case-insensitively ("Year" or "year"), numbers may
+    arrive as JSON numbers or strings, and the records may sit under "data" or be a bare array.
+    """
+    top = _lower_keys(F.from_json(F.col("raw_json"), "map<string,string>"))
+    records = F.coalesce(
+        F.from_json(top.getItem("data"), "array<map<string,string>>"),
+        F.from_json(F.col("raw_json"), "array<map<string,string>>"),
+    )
+    rows = raw_json.select(F.explode(records).alias("r")).select(_lower_keys(F.col("r")).alias("r"))
+    return rows.select(
+        F.col("r")["nation id"].alias("nation_id"),
+        F.col("r")["nation"].alias("nation"),
+        F.expr("try_cast(r['year'] AS INT)").alias("year"),
+        F.expr("CAST(try_cast(r['population'] AS DOUBLE) AS BIGINT)").alias("population"),
     )

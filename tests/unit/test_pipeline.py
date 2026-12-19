@@ -6,86 +6,12 @@ defined and run the transforms and snapshot callbacks on local files.
 """
 from __future__ import annotations
 
-import importlib
-import sys
-import types
 from datetime import datetime
-from pathlib import Path
 
 import pytest
 
-pyspark = pytest.importorskip("pyspark")
-from pyspark.sql import SparkSession
-
-PIPELINE = Path(__file__).resolve().parents[2] / "src" / "pipeline"
-
-
-class FakeDP(types.ModuleType):
-    def __init__(self):
-        super().__init__("pyspark.pipelines")
-        self.datasets, self.flows, self.expectations = {}, {}, {}
-
-    def _decorator(self, kind):
-        def deco(name=None, comment=None, **_):
-            def wrap(fn):
-                self.datasets[name] = (kind, fn)
-                return fn
-            return wrap
-        return deco
-
-    def __getattr__(self, item):
-        if item in ("table", "materialized_view"):
-            return self._decorator(item)
-        if item.startswith("expect"):
-            def deco(name, constraint):
-                def wrap(fn):
-                    self.expectations.setdefault(fn.__name__, []).append((item, name, constraint))
-                    return fn
-                return wrap
-            return deco
-        raise AttributeError(item)
-
-    def create_streaming_table(self, name, comment=None, **_):
-        self.datasets[name] = ("streaming_table", None)
-
-    def create_auto_cdc_from_snapshot_flow(self, target, source, keys, stored_as_scd_type=1, **_):
-        self.flows[target] = (source, keys, stored_as_scd_type)
-
-
-@pytest.fixture(scope="module")
-def spark(tmp_path_factory):
-    wh = tmp_path_factory.mktemp("wh")
-    s = (SparkSession.builder.master("local[1]").appName("rq-tests")
-         .config("spark.sql.warehouse.dir", str(wh)).config("spark.ui.enabled", "false")
-         .config("spark.sql.shuffle.partitions", "1").getOrCreate())
-    for k, v in {"catalog": "spark_catalog", "landing_schema": "landing", "bronze_schema": "bronze",
-                 "silver_schema": "silver", "gold_schema": "gold", "raw_volume_path": "/tmp/none",
-                 "gold_impl": "pyspark", "bls_data_file": "pr.data.1.AllData"}.items():
-        s.conf.set(f"rq.{k}", v)
-    for db in ("landing", "bronze", "silver"):
-        s.sql(f"CREATE DATABASE IF NOT EXISTS {db}")
-    yield s
-    s.stop()
-
-
-@pytest.fixture
-def dp(monkeypatch, spark):
-    fake = FakeDP()
-    monkeypatch.setitem(sys.modules, "pyspark.pipelines", fake)
-    monkeypatch.setattr(pyspark, "pipelines", fake, raising=False)
-    monkeypatch.syspath_prepend(str(PIPELINE))
-    for mod in [m for m in sys.modules if m.split(".")[0] in ("_config", "transforms", "snapshots", "bronze_bls",
-                                                              "bronze_datausa", "silver_bls", "silver_population")]:
-        del sys.modules[mod]
-    return fake
-
-
-def load(path: str):
-    spec = importlib.util.spec_from_file_location(Path(path).stem, PIPELINE / path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
+pytest.importorskip("pyspark")
+from pipeline_helpers import load
 
 DATA_V1 = ("series_id        \tyear\tperiod\t       value\tfootnote_codes\n"
            "PRS30006011      \t1995\tQ01\t          1.0\t\n"
@@ -176,3 +102,29 @@ def test_headers_normalized(dp, spark, tmp_path):
     df, _ = typed_dimension(read_bls_file(spark, p), "pr.seasonal", "seasonal_code")
     assert df.columns == ["seasonal_code", "seasonal_text"]
     assert [tuple(r) for r in df.collect()] == [("S", "Seasonally Adjusted")]
+
+
+# Exact top-level shape of the landed DataUSA file (seen in bronze on 2026-12-18), trimmed to one record.
+DATAUSA_REAL_SHAPE = (
+    '{"annotations":{"topic":"Diversity","dataset_link":"http://www.census.gov/programs-surveys/acs/",'
+    '"source_description":"The American Community Survey (ACS) is conducted by the US Census and sent to a '
+    'portion of the population every year.","source_name":"Census Bureau","subtopic":"Demographics",'
+    '"dataset_name":"ACS 1-year Estimate","table_id":"B01003"},"page":{"limit":0,"offset":0,"total":11},'
+    '"columns":["Nation ID","Nation","Year","Population"],'
+    '"data":[{"Nation ID":"01000US","Nation":"United States","Year":2013,"Population":316128839.0}]}'
+)
+# Population arrives as a JSON float (316128839.0). Read as a string it becomes "3.16128839E8", which
+# a direct CAST to BIGINT turns into null; that silently emptied silver.population_by_year once.
+
+
+@pytest.mark.parametrize("doc", [
+    DATAUSA_REAL_SHAPE,
+    '{"data":[{"Nation ID":"01000US","Nation":"United States","Year":2013,"Population":316128839}]}',
+    '{"data":[{"nation id":"01000US","nation":"United States","year":"2013","population":"316128839"}]}',
+    '{"Data":[{"Year":2013,"Population":3.16128839E8,"Nation":"United States"}]}',
+    '[{"Year":"2013","Population":316128839}]',
+])
+def test_population_parsing_shapes(spark, doc):
+    from transforms import population_rows
+    out = population_rows(spark.createDataFrame([(doc,)], "raw_json string")).collect()
+    assert [(r.year, r.population) for r in out] == [(2013, 316128839)]

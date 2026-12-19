@@ -58,6 +58,27 @@
   modeling (the thin star) happens in Gold.
 - Reversible: change the variable and full-refresh the two Silver tables.
 
+### D11-D13: Access and robustness fixes found on the first dev runs (2026-12-18)
+- **D11:** the bundle variable `service_principal_id` grants the SP `CAN_MANAGE_RUN` on the dev
+  job, because `jobs.list` hides jobs the caller can't view. The same variable sets prod `run_as`.
+- **D12:** landing grants are managed by the bundle. The SP gets schema and volume write. In dev,
+  the developer gets SELECT on `landing`, because the SP owns the manifest the pipeline reads.
+  USE CATALOG stays a one-time admin grant.
+- **D13:** BLS headers are trimmed and lowercased on read, because their case varies
+  (`pr.seasonal` uses `Seasonal_code`).
+
+### D14-D16: Gold answer choices (pending review)
+- **D14:** Q1 reports the sample standard deviation, with the population standard deviation next to it.
+- **D15:** Q2 sums Q01-Q04 only, and ties go to the earlier year. `quarter_count` and
+  `is_complete_year` flag partial years. No imputation (D3e).
+- **D16:** `series_label` = sector | class | measure | duration, from the current Silver lookups.
+
+### D17-D18: Population handling (pending review)
+- **D17:** proposal: a null population fails the update instead of dropping the row. A float-cast
+  bug once emptied `silver.population_by_year` while the pipeline stayed green.
+- **D18:** Q3 population nulls are expected (DataUSA ACS 1-year starts in 2013, has no 2020 release,
+  and 2025+ isn't published yet). Document this and/or add a `population_available` flag.
+
 ## Free Edition limitations
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
   (verified 2026-12-17). Ingestion therefore runs on GitHub Actions (D8).
