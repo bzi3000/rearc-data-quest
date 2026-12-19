@@ -1,9 +1,10 @@
 # CI/CD (D6a, D6c, D27).
-#   pull_request to main -> lint + tests (unit, pipeline, PySpark/SQL Gold parity) and
+# Branches (D29): feature work -> PR into the long-lived `dev` branch -> PR from dev into `main`.
+#   pull_request to dev or main -> lint + tests (unit, pipeline, PySpark/SQL Gold parity) and
 #                           `bundle validate` for dev and prod
 #   push to main         -> same checks, then deploy prod. The `prod` GitHub environment has a
 #                           required reviewer, so the deploy waits for approval.
-#   workflow_dispatch    -> run the checks and deploy prod on demand (same approval).
+#   workflow_dispatch    -> run the checks; deploys prod only when run from main (same approval).
 # dev is deployed by each developer from their own CLI (development mode prefixes resources with
 # the deploying user, so a CI deploy to dev would create a second, SP-owned copy).
 #
@@ -19,7 +20,7 @@
 name: deploy
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -78,7 +79,7 @@ jobs:
       - run: databricks bundle validate -t ${{ matrix.target }} -p ci
 
   deploy-prod:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [test, validate]
     runs-on: ubuntu-latest
     environment: prod  # required reviewer: the deploy waits for approval
