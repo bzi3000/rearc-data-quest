@@ -16,7 +16,11 @@
 # doesn't carry `all-apis`. The CLI can't read scopes from an environment variable, so a step
 # writes a profile with them, and the CLI runs with that profile only (no DATABRICKS_* auth
 # variables in the environment, so nothing bypasses it). If a deploy fails on a missing scope,
-# the error names it: add that one scope to the secret and to DEPLOY_SCOPES.
+# the error names it: add that one scope to the secret and to the list below.
+#
+# HIGH PRIVILEGE (D30): prod deploy also requests `access-management`, which the Permissions API
+# needs to apply the bundle's ACLs (admins CAN_MANAGE, rq_analysts on the dashboard and Genie, the
+# SP on its job). Only bls-deploy-prod's secret carries it; validate (bls-deploy-dev) doesn't.
 name: deploy
 on:
   pull_request:
@@ -33,7 +37,7 @@ permissions:
   contents: read
 
 env:
-  DEPLOY_SCOPES: alerts, bundle-deployments, dashboards, files, genie, jobs, pipelines, sql, unity-catalog, workspace
+  BASE_SCOPES: alerts, bundle-deployments, dashboards, files, genie, jobs, pipelines, sql, unity-catalog, workspace
 
 jobs:
   test:
@@ -74,7 +78,7 @@ jobs:
           host          = $HOST
           client_id     = $CLIENT_ID
           client_secret = $CLIENT_SECRET
-          scopes        = $DEPLOY_SCOPES
+          scopes        = $BASE_SCOPES
           CFG
       - run: databricks bundle validate -t ${{ matrix.target }} -p ci
 
@@ -99,7 +103,7 @@ jobs:
           host          = $HOST
           client_id     = $CLIENT_ID
           client_secret = $CLIENT_SECRET
-          scopes        = $DEPLOY_SCOPES
+          scopes        = $BASE_SCOPES, access-management
           CFG
       - run: databricks bundle deploy -t prod -p ci
       - name: Deployed resources

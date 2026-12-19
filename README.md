@@ -71,6 +71,9 @@ deploys prod after approval in the `prod` GitHub environment. dev is deployed fr
 Branch flow (D29): work lands on the long-lived `dev` branch by PR, then `dev` is PR'd into `main`;
 only `main` deploys prod.
 
+> **High privilege (D30):** `bls-deploy-prod`'s secret needs the `access-management` scope so the
+> deploy can apply the bundle's ACLs. See PROCESS.md D30 for why and the manual alternative.
+
 Setup (Settings > Environments in GitHub):
 - `dev` and `prod` environments, each with secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`,
   `DATABRICKS_CLIENT_SECRET`: `bls-deploy-dev`'s secret in `dev`, `bls-deploy-prod`'s in `prod` (D28).
