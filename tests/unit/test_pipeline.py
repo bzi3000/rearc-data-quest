@@ -93,6 +93,23 @@ def test_population_from_newest_version(dp, spark):
     load("silver/silver_population.py")
     out = dp.datasets["spark_catalog.silver.population_by_year"][1]().orderBy("year").collect()
     assert [(r.year, r.population) for r in out] == [(2013, 316128839), (2014, 318857056)]
+    assert dp.datasets["spark_catalog.silver.population_quarantine"][1]().count() == 0
+    # Population may be quarantined but never silently dropped or failing (D20)
+    assert not any(e[0] in ("expect_or_drop", "expect_or_fail") for e in dp.expectations.get("population_by_year", []))
+
+
+def test_population_quarantine_routes_bad_rows(dp, spark):
+    from pyspark.sql import Row
+    doc = ('{"data":[{"Year":2013,"Population":316128839.0},{"Year":"n/a","Population":1.0},'
+           '{"Year":2015,"Population":"unknown"}]}')
+    spark.createDataFrame([Row(raw_json=doc, _source_file="f", _ingested_at=datetime(2026, 12, 19))]
+                          ).write.mode("overwrite").saveAsTable("bronze.datausa_population")
+    load("silver/silver_population.py")
+    good = dp.datasets["spark_catalog.silver.population_by_year"][1]().collect()
+    bad = dp.datasets["spark_catalog.silver.population_quarantine"][1]().orderBy("reason").collect()
+    assert [(r.year, r.population) for r in good] == [(2013, 316128839)]
+    assert [r.reason for r in bad] == ["unparseable population", "unparseable year"]
+    assert {r._source_file for r in bad} == {"f"}
 
 
 def test_headers_normalized(dp, spark, tmp_path):

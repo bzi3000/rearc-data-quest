@@ -7,7 +7,8 @@
   values (Q01-Q04 only; the Q05 annual average lives in a separate Silver table, D3b). Ties go
   to the earliest year. quarter_count shows how many quarters the sum covers; no imputation (D3e).
 - gold.q3_prs30006032_q01_with_population: PRS30006032 Q01 value per year with that year's
-  population where available (left join).
+  population where available (left join), plus population_available (D21). DataUSA ACS 1-year
+  starts in 2013, has no 2020 release, and recent years publish late, so nulls are expected.
 """
 from _config import fqn, spark_session
 from pyspark import pipelines as dp
@@ -61,5 +62,6 @@ def q2_best_year_by_series():
 def q3_prs30006032_q01_with_population():
     f = gold("fact_productivity_quarterly").where((F.col("series_id") == "PRS30006032") & (F.col("period") == "Q01"))
     return f.join(gold("population_by_year"), "year", "left").select(
-        "series_id", "year", "period", "value", "population"
+        "series_id", "year", "period", "value", "population",
+        F.col("population").isNotNull().alias("population_available"),
     )

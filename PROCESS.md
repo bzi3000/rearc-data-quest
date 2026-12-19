@@ -73,13 +73,43 @@
   `is_complete_year` flag partial years. No imputation (D3e).
 - **D16:** `series_label` = sector | class | measure | duration, from the current Silver lookups.
 
-### D17-D18: Population handling (pending review)
-- **D17:** proposal: a null population fails the update instead of dropping the row. A float-cast
-  bug once emptied `silver.population_by_year` while the pipeline stayed green.
-- **D18:** Q3 population nulls are expected (DataUSA ACS 1-year starts in 2013, has no 2020 release,
-  and 2025+ isn't published yet). Document this and/or add a `population_available` flag.
+### D17/D20: Unparseable population rows go to quarantine (2026-12-19)
+- A float-cast bug once emptied `silver.population_by_year` while the pipeline stayed green, because
+  `expect_or_drop` dropped every row. Rows must not be dropped quietly, and a bad record shouldn't
+  fail the whole update either.
+- **Decision:** rows whose year or population can't be parsed go to `silver.population_quarantine`
+  (with reason, source file and ingestion time), the same pattern as `silver.bls_pr_quarantine`.
+  Whether this quarantine fails the update or only alerts is still open for discussion.
+
+### D18/D21: `population_available` flag on Q3 (2026-12-19)
+- Gold `q3_prs30006032_q01_with_population` has `population_available` (true when the year has a
+  population). The flag lives in Gold, where the answer is modeled.
+- Nulls are expected: DataUSA ACS 1-year starts in 2013, has no 2020 release (COVID), and 2025-2026
+  aren't published yet. On dev (2026-12-19), Q3 has 39 rows for 1988-2026 and population on 11 years.
+- Q3 starts in 1988 because PRS30006032 is a "% change" series: its first observation needs a prior
+  quarter, so there is no 1987 Q01.
+- The jump of about 5.2M people in 2024 is real in the ACS data, not a pipeline artifact.
+
+### D19: Partial years may win Q2, and they raise an alert (2026-12-19)
+- By the brief's definition (largest sum of `value` across a year's quarters), a year with fewer
+  than 4 quarters can still be a series' best year, and we keep it. No imputation (D3e).
+- Partial years can mean missing or misreported data, so a SQL Alert (`partial_year_best`,
+  `src/alerts/partial_year_best.sql`) fires when any Q2 best year has `is_complete_year = false`.
+- On the 2026-12-18 data: 283 series, all labeled. Exactly one partial winner: PRS32006212 in 1987
+  (3 quarters, 18.7). The series is "% change from previous quarter" and starts in 1987, so Q01
+  doesn't exist.
+- The brief's sample values (best years 1996/2000) are illustrative and don't match the full-data
+  result (2022). Our answer comes from the full `pr.data.1.AllData` file (D10).
+
+### D22: SQL Alerts notify a user email, not a notification destination (2026-12-19)
+- Free Edition has no notification destinations: Settings > Notifications doesn't offer them, and
+  there's no account console. Alerts subscribe the workspace user `databricks@buchanan.wtf`
+  directly (bundle variable `alert_email`). This is why that address was chosen in planning (D4c).
+- On a paid workspace, create a notification destination (for example, a team email list or Slack)
+  and switch each alert's subscription from `user_email` to `destination_id`.
 
 ## Free Edition limitations
+- No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
   (verified 2026-12-17). Ingestion therefore runs on GitHub Actions (D8).
 <!-- No account console; GitHub OIDC federation not possible; one warehouse; one active

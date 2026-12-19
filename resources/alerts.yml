@@ -1,20 +1,132 @@
 # Databricks SQL Alerts (D4b). Data conditions alert but never fail the run (D4d).
-# Disabled until Phase 1 confirms SQL Alerts and a notification destination work on Free Edition.
-# Queries live in src/alerts/*.sql.
-#
-# resources:
-#   alerts:
-#     missing_quarters:        # historical year with fewer than 4 quarters (D3e)
-#       display_name: rq - historical missing quarters
-#       warehouse_id: ${var.warehouse_id}
-#       query_text: ...         # from src/alerts/missing_quarters.sql
-#       evaluation:
-#         comparison_operator: GREATER_THAN
-#         source: {name: issue_count}
-#         threshold: {value: {double_value: 0}}
-#         notification:
-#           subscriptions:
-#             - destination_id: ${var.alert_destination_id}
-#     quarantine_rows:         # new rows in silver.bls_pr_quarantine (D3g)
-#     removed_series:          # series closed out by BLS (D2c)
-#     held_files:              # files held by the row-drop guard (D4d)
+# Each alert's query returns issue_count and fires when issue_count > 0. Notifications go to the
+# workspace user email in var.alert_email (D22): Free Edition has no notification destinations.
+# On a paid workspace, swap user_email for destination_id. Alerts run on their own schedule,
+# after the 07:00 ingest + refresh.
+# Bundles can't load query_text from a file, so the query lives here; src/alerts/*.sql are
+# reference copies of the same text.
+resources:
+  alerts:
+    missing_quarters:  # D3e: Historical series-years with fewer than 4 quarters (latest year and partial first/last years excluded).
+      display_name: rq - historical missing quarters
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS issue_count
+        FROM ${var.catalog}.${resources.schemas.gold.name}.dq_missing_quarters
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED
+
+    quarantine_rows:  # D3g, D20: BLS rows with bad keys ingested in the last day, plus unparseable DataUSA records in the newest version.
+      display_name: rq - new quarantined rows
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT
+          (SELECT count(*) FROM ${var.catalog}.${resources.schemas.silver.name}.bls_pr_quarantine
+           WHERE _ingested_at >= current_timestamp() - INTERVAL 1 DAY)
+          + (SELECT count(*) FROM ${var.catalog}.${resources.schemas.silver.name}.population_quarantine)
+          AS issue_count
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED
+
+    removed_series:  # D2c: Series that lost their current row in Silver within the last 2 days.
+      display_name: rq - series removed by BLS
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS issue_count
+        FROM ${var.catalog}.${resources.schemas.gold.name}.dq_removed_series
+        WHERE removed_at_version >= unix_timestamp() - 2 * 86400
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED
+
+    held_files:  # D4d: BLS files whose latest manifest row is 'held' (row count dropped more than row_drop_threshold).
+      display_name: rq - BLS files held by row-drop guard
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS issue_count FROM (
+          SELECT source_path, max_by(status, ingested_at) AS latest_status
+          FROM ${var.catalog}.${resources.schemas.landing.name}.ingest_manifest
+          WHERE source = 'bls'
+          GROUP BY source_path
+        ) WHERE latest_status = 'held'
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED
+
+    partial_year_best:  # D19: Q2 best years with fewer than 4 quarters. Allowed to win, but worth a look (missing or misreported data).
+      display_name: rq - best year is a partial year
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS issue_count
+        FROM ${var.catalog}.${resources.schemas.gold.name}.q2_best_year_by_series
+        WHERE NOT is_complete_year
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED

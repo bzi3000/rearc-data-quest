@@ -110,8 +110,9 @@ def test_gold_answers_match(dp, spark):
     q2 = {r.series_id: (r.year, r.value, r.quarter_count) for r in spark.read.table("gold.q2_best_year_by_series").collect()}
     assert q2["PRS30006032"] == (2020, 26.0, 4)
     assert q2["PRS85006092"] == (2020, 12.0, 4)  # tie -> earliest year
-    q3 = sorted((r.year, r.value, r.population) for r in spark.read.table("gold.q3_prs30006032_q01_with_population").collect())
-    assert q3[0] == (2019, 1.0, 328239523) and q3[-1] == (2022, 9.0, None)
+    q3 = sorted((r.year, r.value, r.population, r.population_available)
+                for r in spark.read.table("gold.q3_prs30006032_q01_with_population").collect())
+    assert q3[0] == (2019, 1.0, 328239523, True) and q3[-1] == (2022, 9.0, None, False)
     q1 = spark.read.table("gold.q1_population_stats").first()
     assert q1.year_count == 6 and round(q1.population_mean) == 322069808
     missing = [(r.series_id, r.year, list(r.missing_periods)) for r in spark.read.table("gold.dq_missing_quarters").collect()]

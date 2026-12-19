@@ -29,9 +29,11 @@ variables:
   gold_impl:
     description: Which implementation feeds Gold, "pyspark" (primary) or "sql" (alternative). Decision D3c.
     default: pyspark
-  alert_destination_id:
-    description: Notification destination id for SQL Alerts (created by a workspace admin). Decision D4b/D4c.
-    default: ""
+  alert_email:
+    description: >-
+      Email that SQL Alerts notify (D22). Free Edition has no notification destinations, so alerts
+      subscribe a workspace user's email directly; it must belong to a workspace user.
+    default: databricks@buchanan.wtf
   service_principal_id:
     description: >-
       Application (client) ID of the service principal used by GitHub Actions for deploy and
