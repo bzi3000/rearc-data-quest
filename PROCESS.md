@@ -108,6 +108,23 @@
 - On a paid workspace, create a notification destination (for example, a team email list or Slack)
   and switch each alert's subscription from `user_email` to `destination_id`.
 
+### D23: Files removed from BLS: tombstone, keep last good, alert (2026-12-19; resolves D2c)
+- When a file disappears from the BLS listing, ingestion appends a `removed` row to the manifest
+  with the run's timestamp (no landed path). Nothing in the Volume is deleted: landing is versioned
+  and immutable (D2b), so history and replays still work.
+- A tombstone is not a snapshot. AUTO CDC FROM SNAPSHOT only sees `current` versions, so every
+  Silver table fed by that file (data, series and each lookup, not only core files) keeps its last
+  good version instead of closing all its rows. Gold builds on Silver, so it keeps those rows too.
+- The `removed_files` alert (`src/alerts/removed_files.sql`) fires daily while any file's latest
+  manifest row is `removed`. If BLS brings the file back, it lands again as `current` (even with
+  identical bytes) and flows downstream as a normal new snapshot.
+- Rejected: mirroring BLS exactly by deleting from the Volume. It matches byte for byte but loses
+  the audit trail and the ability to replay from landing.
+- Tests: `test_removed_file_keeps_landed_copy_and_can_return` (ingestion) and
+  `test_removed_file_keeps_last_good_version` (Silver, a lookup table and the data table).
+- D24: a dev-only `simulate_removed` workflow input tests this end to end
+  ([docs/testing-removed-files.md](docs/testing-removed-files.md)).
+
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it

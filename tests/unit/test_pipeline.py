@@ -74,6 +74,40 @@ def test_silver_snapshots_scd2_split_and_quarantine(dp, spark, tmp_path):
     assert reasons == ["malformed year", "null series_id"]
 
 
+def test_removed_file_keeps_last_good_version(dp, spark, tmp_path):
+    """D23: a 'removed' tombstone is not a snapshot, so every Silver table (data, series and each
+    lookup) keeps its last good version instead of closing all rows. A file that returns is a new
+    snapshot again."""
+    from pyspark.sql import Row
+
+    cls = "class_code\tclass_text\tdisplay_level\tselectable\tsort_sequence\n6\tAll workers\t0\tT\t1\n"
+    p1 = write(tmp_path, "pr.class", "20261218T000000Z", cls)
+    p3 = write(tmp_path, "pr.class", "20261221T000000Z", cls.replace("All workers", "All persons"))
+    d1 = write(tmp_path, "pr.data.1.AllData", "20261218T000000Z", DATA_V1)
+    rows = [Row(source="bls", source_path=sp, landed_path=p, ingested_at=datetime(2026, 12, d), status=st)
+            for sp, p, d, st in [("pr.class", p1, 18, "current"), ("pr.class", None, 19, "removed"),
+                                 ("pr.data.1.AllData", d1, 18, "current"),
+                                 ("pr.data.1.AllData", None, 19, "removed")]]
+    schema = "source string, source_path string, landed_path string, ingested_at timestamp, status string"
+    spark.createDataFrame(rows, schema).write.mode("overwrite").saveAsTable("landing.ingest_manifest")
+
+    load("silver/silver_bls.py")
+    for flow in ("spark_catalog.silver.bls_class", "spark_catalog.silver.bls_pr_quarterly"):
+        nxt = dp.flows[flow][0]
+        df, v1 = nxt(None)
+        assert df.count() > 0
+        assert nxt(v1) is None, f"{flow}: removal must not produce an (empty) snapshot"
+
+    # BLS brings pr.class back with a change: a new snapshot again
+    rows.append(Row(source="bls", source_path="pr.class", landed_path=p3, ingested_at=datetime(2026, 12, 21),
+                    status="current"))
+    spark.createDataFrame(rows, schema).write.mode("overwrite").saveAsTable("landing.ingest_manifest")
+    nxt = dp.flows["spark_catalog.silver.bls_class"][0]
+    _, v1 = nxt(None)
+    df3, v3 = nxt(v1)
+    assert v3 > v1 and [r.class_text for r in df3.collect()] == ["All persons"]
+
+
 def test_missing_column_fails(dp, spark, tmp_path):
     p = write(tmp_path, "pr.data.1.AllData", "20261218T000000Z", "series_id\tyear\tvalue\nPRS1\t2000\t1\n")
     from snapshots import read_bls_file

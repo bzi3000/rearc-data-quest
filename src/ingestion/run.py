@@ -40,7 +40,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--skip-trigger", type=_bool, nargs="?", const=True,
                    default=_bool(env("RQ_SKIP_TRIGGER", "false")),
                    help="land files only, don't start the Databricks job")
-    return p.parse_args(argv)
+    p.add_argument("--simulate-removed", type=_names, default=_names(env("RQ_SIMULATE_REMOVED", "")),
+                   help="dev only (D24): comma-separated BLS files to hide from the listing, to test "
+                        "removed-file handling end to end")
+    args = p.parse_args(argv)
+    if args.simulate_removed and not args.catalog.endswith("_dev"):
+        p.error(f"--simulate-removed is dev-only; refusing for catalog {args.catalog!r}")
+    return args
+
+
+def _names(v: str) -> frozenset[str]:
+    return frozenset(n.strip() for n in (v or "").split(",") if n.strip())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -56,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
 
     landed, failed = 0, []
     for name, fn in [
-        ("bls", lambda: bls.ingest(w, target, session, ingested_at, args.row_drop_threshold, args.full_rehash)),
+        ("bls", lambda: bls.ingest(w, target, session, ingested_at, args.row_drop_threshold, args.full_rehash,
+                                       simulate_removed=args.simulate_removed)),
         ("datausa", lambda: datausa.ingest(w, target, session, ingested_at)),
     ]:
         try:

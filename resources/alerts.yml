@@ -107,6 +107,33 @@ resources:
         timezone_id: America/Denver
         pause_status: UNPAUSED
 
+    removed_files:  # D23: BLS files whose latest manifest row is 'removed'. Downstream keeps the last good version; fires daily until BLS restores the file.
+      display_name: rq - BLS files removed from source
+      warehouse_id: ${var.warehouse_id}
+      query_text: |
+        SELECT count(*) AS issue_count FROM (
+          SELECT source_path, max_by(status, ingested_at) AS latest_status
+          FROM ${var.catalog}.${resources.schemas.landing.name}.ingest_manifest
+          WHERE source = 'bls'
+          GROUP BY source_path
+        ) WHERE latest_status = 'removed'
+      evaluation:
+        comparison_operator: GREATER_THAN
+        source:
+          name: issue_count
+          display: issue_count
+        threshold:
+          value:
+            double_value: 0
+        notification:
+          notify_on_ok: false
+          subscriptions:
+            - user_email: ${var.alert_email}
+      schedule:
+        quartz_cron_schedule: "0 0 9 * * ?"
+        timezone_id: America/Denver
+        pause_status: UNPAUSED
+
     partial_year_best:  # D19: Q2 best years with fewer than 4 quarters. Allowed to win, but worth a look (missing or misreported data).
       display_name: rq - best year is a partial year
       warehouse_id: ${var.warehouse_id}

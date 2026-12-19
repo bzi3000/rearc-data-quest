@@ -7,7 +7,8 @@ Called by ingestion.run on the GitHub runner (D8). Steps:
    If the bytes match the last landed version (same SHA-256), nothing is landed.
 4. Row-drop guard (D4d): a new version with more than `row_drop_threshold` fewer rows than the
    last current version is landed with status 'held' instead of 'current'.
-5. Files gone from the listing get a 'removed' manifest row (D2c, alerting TBD).
+5. Files gone from the listing get a 'removed' manifest row (D2c, D23). Landed copies are never
+   deleted; downstream keeps the last good version and the removed_files alert fires.
 Returns how many files were landed as current.
 """
 from __future__ import annotations
@@ -88,10 +89,14 @@ def exceeds_row_drop(previous_rows: int | None, new_rows: int, threshold: float)
 
 
 def ingest(w, target: workspace.Target, session, ingested_at: datetime, row_drop_threshold: float,
-           full_rehash: bool, base_url: str = BLS_BASE_URL) -> int:
+           full_rehash: bool, base_url: str = BLS_BASE_URL,
+           simulate_removed: frozenset[str] = frozenset()) -> int:
     ts = ingested_at.strftime("%Y%m%dT%H%M%SZ")
     known = manifest.latest_entries(w, target, SOURCE)
     remote = list_remote_files(session, base_url)
+    if simulate_removed:  # dev-only test switch (D24): pretend BLS dropped these files
+        log.warning("SIMULATION: hiding %s from the BLS listing", ", ".join(sorted(simulate_removed)))
+        remote = [n for n in remote if n not in simulate_removed]
     log.info("BLS listing: %d files", len(remote))
 
     rows, landed_current = [], 0

@@ -21,3 +21,14 @@ def test_target_paths():
     t = Target("rearc_quest_dev", "dev_bzi_landing", "raw", "w")
     assert t.volume_root == "/Volumes/rearc_quest_dev/dev_bzi_landing/raw"
     assert t.manifest_fqn == "`rearc_quest_dev`.`dev_bzi_landing`.ingest_manifest"
+
+
+def test_simulate_removed_parses_and_is_dev_only(monkeypatch):
+    import pytest
+    monkeypatch.delenv("RQ_SIMULATE_REMOVED", raising=False)
+    base = ["--warehouse-id=w", "--user-agent=x <a@b.c>"]
+    assert run.parse_args(["--catalog=c_dev", *base]).simulate_removed == frozenset()
+    monkeypatch.setenv("RQ_SIMULATE_REMOVED", " pr.footnote, pr.class ,")
+    assert run.parse_args(["--catalog=rearc_quest_dev", *base]).simulate_removed == {"pr.footnote", "pr.class"}
+    with pytest.raises(SystemExit):
+        run.parse_args(["--catalog=rearc_quest", *base])

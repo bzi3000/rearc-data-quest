@@ -99,3 +99,46 @@ def test_ingest_is_incremental_and_guards(fake_ws):
     assert bls.ingest(None, t, FakeSession(files2), t3, 0.10, False) == 0
     statuses = {(r["source_path"], r["status"]) for r in rows if r["ingested_at"].startswith("2026-12-20")}
     assert statuses == {("pr.data.0.Current", "held"), ("pr.class", "removed")}
+
+
+def test_removed_file_keeps_landed_copy_and_can_return(fake_ws, monkeypatch):
+    """D23: a file gone from BLS gets a 'removed' tombstone; nothing landed is deleted, and the
+    file lands again as 'current' if BLS brings it back (even with the same bytes)."""
+    from ingestion.workspace import Target
+    uploads, rows = fake_ws
+    assert not hasattr(bls.workspace, "delete"), "ingestion must never delete landed files"
+    t = Target("c", "landing", "raw", "w")
+    cls = b"class_code\tclass_text\n6\tAll\n"
+    files = {"pr.class": (cls, "Mon"), "pr.series": (b"series_id\nS1\n", "Mon")}
+    bls.ingest(None, t, FakeSession(files), datetime(2026, 12, 18, tzinfo=UTC), 0.10, False)
+    landed = dict(uploads)
+
+    gone = {"pr.series": files["pr.series"]}
+    assert bls.ingest(None, t, FakeSession(gone), datetime(2026, 12, 19, tzinfo=UTC), 0.10, False) == 0
+    assert uploads == landed  # landed copies untouched
+    tomb = [r for r in rows if r["status"] == "removed"]
+    assert [(r["source_path"], r["landed_path"], r["status_reason"]) for r in tomb] == [
+        ("pr.class", None, "not in BLS listing")]
+
+    # still gone next run: no second tombstone
+    bls.ingest(None, t, FakeSession(gone), datetime(2026, 12, 20, tzinfo=UTC), 0.10, False)
+    assert sum(r["status"] == "removed" for r in rows) == 1
+
+    # back with the same bytes: lands again as current
+    assert bls.ingest(None, t, FakeSession(files), datetime(2026, 12, 21, tzinfo=UTC), 0.10, False) == 1
+    assert rows[-1]["source_path"] == "pr.class" and rows[-1]["status"] == "current"
+
+
+def test_simulate_removed_hides_files(fake_ws):
+    """D24: hidden files take the real removed path, then return when the switch is cleared."""
+    from ingestion.workspace import Target
+    _, rows = fake_ws
+    t = Target("c", "landing", "raw", "w")
+    files = {"pr.class": (b"class_code\tclass_text\n6\tAll\n", "Mon"),
+             "pr.footnote": (b"footnote_code\tfootnote_text\nP\tPreliminary\n", "Mon")}
+    bls.ingest(None, t, FakeSession(files), datetime(2026, 12, 18, tzinfo=UTC), 0.10, False)
+    bls.ingest(None, t, FakeSession(files), datetime(2026, 12, 19, tzinfo=UTC), 0.10, False,
+               simulate_removed=frozenset({"pr.footnote"}))
+    assert (rows[-1]["source_path"], rows[-1]["status"]) == ("pr.footnote", "removed")
+    assert bls.ingest(None, t, FakeSession(files), datetime(2026, 12, 20, tzinfo=UTC), 0.10, False) == 1
+    assert (rows[-1]["source_path"], rows[-1]["status"]) == ("pr.footnote", "current")

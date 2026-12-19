@@ -2,8 +2,10 @@
 
 Each BLS file is a full snapshot. The manifest (landing.ingest_manifest) lists every landed
 version; only versions with status 'current' count, so files held by the row-drop guard (D4d)
-never reach Silver. Snapshot versions are the landing time as epoch seconds, so SCD2
-__START_AT/__END_AT tell you which ingestion introduced or closed a row.
+never reach Silver. A 'removed' row (file gone from BLS, D23) is a tombstone, not an empty
+snapshot, so each Silver table keeps its last good version until BLS restores the file. Snapshot
+versions are the landing time as epoch seconds, so SCD2 __START_AT/__END_AT tell you which
+ingestion introduced or closed a row.
 """
 from __future__ import annotations
 
