@@ -20,24 +20,44 @@ A parity test proves the two match, and the bundle variable `gold_impl` chooses 
 
 ![Pipeline graph](docs/screenshots/pipeline.png)
 
+<hr>
+
 **Q1: population mean and standard deviation**
 
 ![Q1 query](docs/screenshots/q1-query.png)
+
+<hr>
+
 ![Q1 on the dashboard](docs/screenshots/q1-dashboard.png)
+
+<hr>
 
 **Q2: best year per series**
 
 ![Q2 query](docs/screenshots/q2-query.png)
+
+<hr>
+
 ![Q2 on the dashboard](docs/screenshots/q2-dashboard.png)
+
+<hr>
 
 **Q3: PRS30006032 Q01 with population**
 
 ![Q3 query](docs/screenshots/q3-query.png)
+
+<hr>
+
 ![Q3 on the dashboard](docs/screenshots/q3-dashboard.png)
+
+<hr>
 
 **Dashboard and Genie**
 
 ![AI/BI dashboard](docs/screenshots/dashboard.png)
+
+<hr>
+
 ![Genie space](docs/screenshots/genie.png)
 
 ## Architecture
