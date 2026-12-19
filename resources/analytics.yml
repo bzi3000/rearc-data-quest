@@ -1,0 +1,73 @@
+# AI/BI dashboard and Genie space over the gold schema only (D5, D26). Both read with the
+# viewer's own credentials (embed_credentials false), so Unity Catalog grants still apply:
+# rq_analysts can see them because they have SELECT on gold (D25), and nothing else.
+# Genie spaces need the direct deployment engine (the default since Databricks CLI v1.20).
+resources:
+  dashboards:
+    bls_population_dashboard:
+      display_name: rq - BLS productivity and US population
+      file_path: ../src/dashboards/bls_population.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      embed_credentials: false
+      # Datasets use bare table names; these point them at this target's gold schema.
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.gold.name}
+      permissions:
+        - group_name: ${var.analyst_group}
+          level: CAN_READ
+
+  genie_spaces:
+    bls_population_genie:
+      title: rq - BLS productivity and US population
+      description: Ask questions about BLS labor productivity series and US population (gold schema).
+      warehouse_id: ${var.warehouse_id}
+      permissions:
+        - group_name: ${var.analyst_group}
+          level: CAN_RUN
+      # Genie rules: version 2, ids are 32-char lowercase hex, every list sorted by id (tables
+      # by identifier), at most one text instruction.
+      serialized_space:
+        version: 2
+        config:
+          sample_questions:
+            - id: a714410af2ebf5be380062a02a8e25ee
+              question: ["Which series had their best year in a partial year?"]
+            - id: b24a7b1e441f4866046f50137a981939
+              question: ["How did PRS30006032 Q01 compare with US population over time?"]
+            - id: bec10df5b3859ed456873133abd6df67
+              question: ["What was the best year for each series in the Manufacturing sector?"]
+            - id: cbcb8cc5e3925a37571ce23ec59feab6
+              question: ["What were the mean and standard deviation of US population from 2013 to 2018?"]
+        data_sources:
+          tables:
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.dim_series
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.fact_productivity_quarterly
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.population_by_year
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.q1_population_stats
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.q2_best_year_by_series
+            - identifier: ${var.catalog}.${resources.schemas.gold.name}.q3_prs30006032_q01_with_population
+        instructions:
+          text_instructions:
+            - id: 8a6a4a297e3564a6943014229543fc12
+              content:
+                - "Data is the BLS Productivity and Costs (pr) time series plus US population from DataUSA.\n"
+                - "fact_productivity_quarterly has one row per series_id, year and quarter (period Q01-Q04); annual Q05 values are not included.\n"
+                - "Join fact_productivity_quarterly to dim_series on series_id for readable labels (series_label, sector_name, class_text, measure_text, duration_text).\n"
+                - "population_by_year joins on year; population exists only for the years DataUSA returns.\n"
+                - "A series' best year is the year with the largest sum of its quarterly values; ties go to the earliest year. Use q2_best_year_by_series for that. is_complete_year is false when fewer than 4 quarters were reported.\n"
+                - "Standard deviation means sample standard deviation (stddev_samp) unless the user asks for population standard deviation."
+          example_question_sqls:
+            - id: 9a4be4de2a1bf5fb790bb4463c65d5f1
+              question: ["Show the best year for each series with its label"]
+              sql:
+                - "SELECT series_id, series_label, year, value, quarter_count, is_complete_year\n"
+                - "FROM ${var.catalog}.${resources.schemas.gold.name}.q2_best_year_by_series\n"
+                - "ORDER BY series_id"
+            - id: c9015dba35fe9e9e6148f6386c9bcb28
+              question: ["Average yearly value of a series"]
+              sql:
+                - "SELECT f.series_id, d.series_label, f.year, avg(f.value) AS avg_value\n"
+                - "FROM ${var.catalog}.${resources.schemas.gold.name}.fact_productivity_quarterly f\n"
+                - "JOIN ${var.catalog}.${resources.schemas.gold.name}.dim_series d USING (series_id)\n"
+                - "GROUP BY f.series_id, d.series_label, f.year\n"
+                - "ORDER BY f.series_id, f.year"

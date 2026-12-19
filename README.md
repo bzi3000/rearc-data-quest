@@ -23,6 +23,7 @@ resources/
   bls_population.pipeline.yml  Spark Declarative Pipeline (gold_impl selects Gold source)
   bls_population_refresh.job.yml  job: anything new? → pipeline → alerts (started by ingest.yml)
   alerts.yml                   SQL Alerts, daily 09:00 America/Denver, email var.alert_email
+  analytics.yml                AI/BI dashboard + Genie space over gold (rq_analysts can view/ask)
 src/
   ingestion/                   runs on GitHub Actions: run.py (entry), bls.py, datausa.py,
                                manifest.py, workspace.py (Files/SQL/Jobs APIs), http.py
@@ -30,6 +31,7 @@ src/
   pipeline/gold/pyspark/       Gold, primary implementation
   pipeline/gold/sql/           Gold, Spark SQL alternative
   alerts/                      alert queries
+  dashboards/                  dashboard definition (.lvdash.json)
 tests/unit, tests/parity       pytest
 docs/                          how-tos (testing-removed-files.md: simulate a BLS removal on dev)
 .github/workflows/ingest.yml   daily ingestion → triggers the Databricks job

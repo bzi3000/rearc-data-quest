@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
 
 env:
-  DEPLOY_SCOPES: alerts, bundle-deployments, dashboards, files, jobs, pipelines, sql, unity-catalog, workspace
+  DEPLOY_SCOPES: alerts, bundle-deployments, dashboards, files, genie, jobs, pipelines, sql, unity-catalog, workspace
 
 jobs:
   placeholder:

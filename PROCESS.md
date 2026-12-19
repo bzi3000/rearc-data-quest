@@ -138,6 +138,15 @@
 - Catalogs, catalog grants and the warehouse ACL stay manual: the bundle doesn't own the catalog,
   and Free Edition's single warehouse can't be a bundle resource.
 
+### D26: Dashboard and Genie space as bundle resources (2026-12-19; bonus D5)
+- `resources/analytics.yml` deploys an AI/BI dashboard (Q1 counters, population and Q3 lines, Q2
+  and Q3 tables) and a Genie space, both over gold only. Genie spaces are a bundle resource in the
+  current CLI (direct engine, the default), so no manual setup or API script was needed.
+- Both run with the viewer's credentials (`embed_credentials: false`), so UC grants decide what
+  anyone sees. `rq_analysts` get **Can view** on the dashboard and **Can run** on the Genie space.
+- The Genie space has curated instructions (joins, best-year rule, sample stddev), sample
+  questions and example SQL. The deploy secret gained the `genie` scope.
+
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it

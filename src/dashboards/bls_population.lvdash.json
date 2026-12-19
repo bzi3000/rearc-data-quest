@@ -1,0 +1,420 @@
+{
+  "datasets": [
+    {
+      "name": "ds_q1",
+      "displayName": "Q1 population stats",
+      "queryLines": [
+        "SELECT from_year, to_year, year_count, population_mean, population_stddev, population_stddev_pop\n",
+        "FROM q1_population_stats"
+      ]
+    },
+    {
+      "name": "ds_pop",
+      "displayName": "US population by year",
+      "queryLines": [
+        "SELECT year, population FROM population_by_year ORDER BY year"
+      ]
+    },
+    {
+      "name": "ds_q2",
+      "displayName": "Q2 best year by series",
+      "queryLines": [
+        "SELECT series_id, series_label, year, value, quarter_count, is_complete_year\n",
+        "FROM q2_best_year_by_series\n",
+        "ORDER BY series_id"
+      ]
+    },
+    {
+      "name": "ds_q3",
+      "displayName": "Q3 PRS30006032 Q01 with population",
+      "queryLines": [
+        "SELECT series_id, year, period, value, population, population_available\n",
+        "FROM q3_prs30006032_q01_with_population\n",
+        "ORDER BY year"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "overview",
+      "displayName": "Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "textbox_spec": "# BLS productivity and US population\nRearc Data Quest answers, read from the gold schema. Data: BLS `pr` time series and DataUSA population."
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "q1_mean",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_q1",
+                  "fields": [
+                    {
+                      "name": "population_mean",
+                      "expression": "`population_mean`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "population_mean",
+                  "displayName": "Q1: mean US population, 2013-2018"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Q1: mean US population, 2013-2018",
+                "showDescription": true,
+                "description": "DataUSA, inclusive years"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "q1_sd",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_q1",
+                  "fields": [
+                    {
+                      "name": "population_stddev",
+                      "expression": "`population_stddev`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "population_stddev",
+                  "displayName": "Q1: standard deviation (sample)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Q1: standard deviation (sample)",
+                "showDescription": true,
+                "description": "stddev_samp; population stddev is in the Q1 table"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "pop_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_pop",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "population",
+                      "expression": "`population`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                },
+                "y": {
+                  "fieldName": "population",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "population"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "US population by year",
+                "showDescription": true,
+                "description": "DataUSA"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "q2_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_q2",
+                  "fields": [
+                    {
+                      "name": "series_id",
+                      "expression": "`series_id`"
+                    },
+                    {
+                      "name": "series_label",
+                      "expression": "`series_label`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "quarter_count",
+                      "expression": "`quarter_count`"
+                    },
+                    {
+                      "name": "is_complete_year",
+                      "expression": "`is_complete_year`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "series_id",
+                    "displayName": "series_id"
+                  },
+                  {
+                    "fieldName": "series_label",
+                    "displayName": "series_label"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "year"
+                  },
+                  {
+                    "fieldName": "value",
+                    "displayName": "value"
+                  },
+                  {
+                    "fieldName": "quarter_count",
+                    "displayName": "quarter_count"
+                  },
+                  {
+                    "fieldName": "is_complete_year",
+                    "displayName": "is_complete_year"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Q2: best year per series",
+                "showDescription": true,
+                "description": "Largest sum of Q01-Q04 values; ties go to the earliest year. Partial years can win (D19)."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 6,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "q3_line",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_q3",
+                  "fields": [
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "year"
+                },
+                "y": {
+                  "fieldName": "value",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "value"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Q3: PRS30006032 Q01 value by year"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 20,
+            "width": 3,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "q3_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_q3",
+                  "fields": [
+                    {
+                      "name": "series_id",
+                      "expression": "`series_id`"
+                    },
+                    {
+                      "name": "year",
+                      "expression": "`year`"
+                    },
+                    {
+                      "name": "period",
+                      "expression": "`period`"
+                    },
+                    {
+                      "name": "value",
+                      "expression": "`value`"
+                    },
+                    {
+                      "name": "population",
+                      "expression": "`population`"
+                    },
+                    {
+                      "name": "population_available",
+                      "expression": "`population_available`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "series_id",
+                    "displayName": "series_id"
+                  },
+                  {
+                    "fieldName": "year",
+                    "displayName": "year"
+                  },
+                  {
+                    "fieldName": "period",
+                    "displayName": "period"
+                  },
+                  {
+                    "fieldName": "value",
+                    "displayName": "value"
+                  },
+                  {
+                    "fieldName": "population",
+                    "displayName": "population"
+                  },
+                  {
+                    "fieldName": "population_available",
+                    "displayName": "population_available"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Q3: PRS30006032 Q01 with population",
+                "showDescription": true,
+                "description": "Population is null outside the years DataUSA returns (D21)."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 20,
+            "width": 3,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS"
+    }
+  ]
+}
