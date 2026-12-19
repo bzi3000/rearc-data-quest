@@ -1,5 +1,5 @@
 """Pure DataFrame transforms shared by Bronze and Silver. No pipeline decorators here, so this
-module is unit-tested locally with plain PySpark (tests/unit/test_transforms.py).
+module is unit-tested locally with plain PySpark (tests/unit/test_pipeline.py).
 
 BLS time-series files are tab-delimited with a header row. Header names and values are padded
 with spaces (e.g. "series_id        ") and header case varies, so names are trimmed and
