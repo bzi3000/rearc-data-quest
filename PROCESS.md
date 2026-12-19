@@ -169,6 +169,20 @@
 - Changes are PR'd into `dev`, then `dev` into `main`. PRs into either run the checks; only `main`
   deploys prod (a manual run from another branch only runs the checks).
 
+### D30: HIGH PRIVILEGE: `access-management` scope for the prod deploy SP (2026-12-19)
+> **High-privilege grant.** `bls-deploy-prod`'s secret includes `access-management`.
+- **Why:** the bundle manages ACLs as code (workspace `admins` CAN_MANAGE on prod, `rq_analysts`
+  view/run on the dashboard and Genie). Applying them calls the Permissions API, which requires
+  this scope; the first CI prod deploy failed on it (the dev deploy passed only because it ran as
+  the developer's own login).
+- **What it allows:** calling the Permissions API with the SP's own rights, so it can change ACLs
+  on objects it can manage (what it deployed), not workspace or account admin settings. A leaked
+  prod secret could still re-share those prod objects, so treat it like an admin credential.
+- **Limits:** only the prod deploy token requests it; `bls-deploy-dev`, CI validate and ingestion
+  don't. Rotate the secret on a schedule.
+- **Alternative (rejected):** remove the bundle's permission blocks and set the ACLs by hand in the
+  one-time setup. Narrower SP, but ACLs leave code and can drift.
+
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).
 - Outbound internet from serverless is limited to an allow-list; BLS and DataUSA are not on it
