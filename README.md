@@ -8,9 +8,9 @@ It ships as a Declarative Automation Bundle with `dev` and `prod` targets.
 **Where ingestion runs:** on a GitHub Actions runner, not in Databricks. Free Edition serverless
 compute can't resolve the BLS or DataUSA hosts, so `.github/workflows/ingest.yml` fetches the
 sources daily, writes them into the Volume through the Databricks SDK, and then triggers the
-Databricks job. See decision D8 in [PROCESS.md](PROCESS.md).
+Databricks job. See decision D8 in [docs/decisions.md](docs/decisions.md).
 
-See [PROCESS.md](PROCESS.md) for architecture, decisions, trade-offs, and AI usage.
+See [PROCESS.md](PROCESS.md) for architecture, trade-offs, AI usage and the retrospective, and [docs/decisions.md](docs/decisions.md) for every decision.
 
 > Status: scaffold. Structure and configuration are in place; pipeline logic is still TODO.
 
@@ -72,7 +72,7 @@ Branch flow (D29): work lands on the long-lived `dev` branch by PR, then `dev` i
 only `main` deploys prod.
 
 > **High privilege (D30):** `bls-deploy-prod`'s secret needs the `access-management` scope so the
-> deploy can apply the bundle's ACLs. See PROCESS.md D30 for why and the manual alternative.
+> deploy can apply the bundle's ACLs. See D30 in [docs/decisions.md](docs/decisions.md) for why and the manual alternative.
 
 Setup (Settings > Environments in GitHub):
 - `dev` and `prod` environments, each with secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID`,
