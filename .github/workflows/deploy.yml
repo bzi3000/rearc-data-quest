@@ -1,27 +1,63 @@
-# Placeholder CI/CD (D6a, D6c). Manual trigger only until it is filled in.
-# Plan:
-#   pull_request -> unit tests, `databricks bundle validate -t prod`
-#   push to main -> deploy -t dev, run parity test, then a `prod` GitHub environment with a
-#                   required reviewer -> `databricks bundle deploy -t prod`
-# Auth: service principal OAuth M2M secret (DATABRICKS_CLIENT_ID / DATABRICKS_CLIENT_SECRET in
-# GitHub Secrets), PAT fallback. GitHub OIDC federation is not possible on Free Edition
-# (federation policies are account-level).
+# CI/CD (D6a, D6c, D27).
+#   pull_request to main -> lint + tests (unit, pipeline, PySpark/SQL Gold parity) and
+#                           `bundle validate` for dev and prod
+#   push to main         -> same checks, then deploy prod. The `prod` GitHub environment has a
+#                           required reviewer, so the deploy waits for approval.
+#   workflow_dispatch    -> run the checks and deploy prod on demand (same approval).
+# dev is deployed by each developer from their own CLI (development mode prefixes resources with
+# the deploying user, so a CI deploy to dev would create a second, SP-owned copy).
+#
+# Auth: one service principal per environment (D28): bls-deploy-dev, bls-deploy-prod, OAuth M2M (D9). GitHub OIDC federation isn't possible on Free
+# Edition (federation policies are account-level). Secrets per GitHub environment (dev, prod):
+#   DATABRICKS_HOST, DATABRICKS_CLIENT_ID, DATABRICKS_CLIENT_SECRET
 #
 # Scopes (D9): the CLI requests `all-apis` unless a profile sets `scopes`, and the SP secret
-# doesn't carry `all-apis`. The CLI can't read scopes from an environment variable, so the
-# "Scoped CLI profile" step writes a profile with them, and the CLI runs with that profile only
-# (no DATABRICKS_* auth variables in the environment, so nothing bypasses it). If a deploy fails
-# on a missing scope, the error names it: add that one scope to the secret and to DEPLOY_SCOPES.
+# doesn't carry `all-apis`. The CLI can't read scopes from an environment variable, so a step
+# writes a profile with them, and the CLI runs with that profile only (no DATABRICKS_* auth
+# variables in the environment, so nothing bypasses it). If a deploy fails on a missing scope,
+# the error names it: add that one scope to the secret and to DEPLOY_SCOPES.
 name: deploy
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 env:
   DEPLOY_SCOPES: alerts, bundle-deployments, dashboards, files, genie, jobs, pipelines, sql, unity-catalog, workspace
 
 jobs:
-  placeholder:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4  # PySpark 4 needs Java 17+
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - name: Unit, pipeline and Gold parity tests
+        run: PYSPARK_PYTHON=$(which python) pytest -q
+
+  validate:
+    runs-on: ubuntu-latest
+    environment: dev  # validate only reads; uses bls-deploy-dev so PRs don't wait on prod approval (D28)
+    strategy:
+      matrix:
+        target: [dev, prod]
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@main
@@ -39,6 +75,31 @@ jobs:
           client_secret = $CLIENT_SECRET
           scopes        = $DEPLOY_SCOPES
           CFG
-      - name: Validate (proves the scoped token works)
-        run: databricks bundle validate -t dev -p ci
-      - run: echo "TODO (Sun 20 Dec) - test, deploy dev, prod with approval"
+      - run: databricks bundle validate -t ${{ matrix.target }} -p ci
+
+  deploy-prod:
+    if: github.event_name != 'pull_request'
+    needs: [test, validate]
+    runs-on: ubuntu-latest
+    environment: prod  # required reviewer: the deploy waits for approval
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: databricks/setup-cli@main
+      - name: Scoped CLI profile
+        env:
+          HOST: ${{ secrets.DATABRICKS_HOST }}
+          CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+        run: |
+          umask 077
+          cat > ~/.databrickscfg <<CFG
+          [ci]
+          host          = $HOST
+          client_id     = $CLIENT_ID
+          client_secret = $CLIENT_SECRET
+          scopes        = $DEPLOY_SCOPES
+          CFG
+      - run: databricks bundle deploy -t prod -p ci
+      - name: Deployed resources
+        run: databricks bundle summary -t prod -p ci

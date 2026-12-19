@@ -53,6 +53,7 @@
   prefer one set of credentials to manage and rotate, so we chose one. The cost is that the daily
   ingest workflow carries deploy rights. A client with stricter controls can clone the secret
   into two with narrower scopes without code changes (only GitHub secrets change).
+- **Superseded in part by D28:** one SP per environment instead of one for both.
 
 ### D10: Silver is built from `pr.data.1.AllData` (2026-12-18)
 - Silver's cleaned, conformed BLS value tables (`bls_pr_quarterly`, `bls_pr_annual`) take their
@@ -146,6 +147,23 @@
   anyone sees. `rq_analysts` get **Can view** on the dashboard and **Can run** on the Genie space.
 - The Genie space has curated instructions (joins, best-year rule, sample stddev), sample
   questions and example SQL. The deploy secret gained the `genie` scope.
+
+### D27: CI/CD to dev and prod (2026-12-19; bonus D5)
+- `deploy.yml`: PRs run lint, tests and `bundle validate -t dev/-t prod`. Pushes to `main` run
+  the same, then `bundle deploy -t prod` behind the `prod` GitHub environment's required reviewer.
+- dev stays a per-developer manual deploy: development mode prefixes resources with the deploying
+  identity, so a CI deploy to dev would create a second, SP-owned copy.
+- The CLI uses a generated profile with explicit scopes (D9), never `all-apis`.
+- Prod is owned by the SP; workspace `admins` get CAN_MANAGE on prod resources to monitor and rerun.
+
+### D28: One service principal per environment (2026-12-19; supersedes D9's single SP)
+- `bls-deploy-dev` (GitHub environment `dev`: dev ingest, CI validate) and `bls-deploy-prod`
+  (`prod`: prod deploy, `run_as`, prod ingest). Each has its own secret with the explicit scopes.
+- A leaked dev secret can't touch prod data or deployments, and each one is rotated on its own.
+  Each SP still does deploy and ingest within its environment (D9's one-credential-per-environment
+  trade-off stands).
+- `service_principal_id` is set per target, so the grants in `catalog.yml`, the dev job ACL and
+  prod `run_as` follow automatically.
 
 ## Free Edition limitations
 - No notification destinations, so SQL Alerts email a workspace user directly (D22).

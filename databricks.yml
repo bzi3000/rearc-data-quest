@@ -36,10 +36,9 @@ variables:
     default: databricks@buchanan.wtf
   service_principal_id:
     description: >-
-      Application (client) ID of the service principal used by GitHub Actions for deploy and
-      ingest (D6b, D9). prod runs as it; in dev it gets CAN_MANAGE_RUN on the job so the ingest
-      workflow can find and start the developer's dev job. Same SP for both targets (one workspace).
-    default: 755dac54-544d-47f6-ad02-35fdeaa13cc7
+      Application (client) ID of this target's GitHub Actions service principal (D28: one per
+      environment, bls-deploy-dev and bls-deploy-prod). Set per target below. prod runs as it; in
+      dev it gets CAN_MANAGE_RUN on the developer's job so the ingest workflow can start it.
   analyst_group:
     description: >-
       Workspace group with read-only access to the gold schema (D25). Create it before the first
@@ -58,6 +57,7 @@ targets:
       host: https://dbc-257d558f-ae6d.cloud.databricks.com/
     variables:
       catalog: rearc_quest_dev
+      service_principal_id: 66f2f896-e3ca-4127-9277-b96a3c6b5d58
     resources:
       jobs:
         bls_population_refresh:
@@ -83,4 +83,10 @@ targets:
       service_principal_name: ${var.service_principal_id}  # deploys and owns prod, so no extra ACL needed
     variables:
       catalog: rearc_quest
-    # Deployed only from GitHub Actions after validate + parity test + approval (D6a, D6c).
+      service_principal_id: d035f568-4119-4bb6-817f-9fe29b42477c
+    # The SP owns everything in prod. Workspace admins (the developer) get CAN_MANAGE on the
+    # jobs, pipeline, dashboard, Genie space and bundle folder so they can watch and rerun (D27).
+    permissions:
+      - group_name: admins
+        level: CAN_MANAGE
+    # Deployed only from GitHub Actions after tests + validate + approval (D6a, D6c, D27).
